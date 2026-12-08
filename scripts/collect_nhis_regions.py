@@ -3,6 +3,7 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import csv
+from decimal import Decimal, InvalidOperation
 import io
 import json
 from pathlib import Path
@@ -49,6 +50,16 @@ def csv_key(value):
     return re.sub(r"[^가-힣0-9]", "", value or "")
 
 
+def won_from_thousands(value):
+    try:
+        won = Decimal(value.strip().replace(",", "")) * 1000
+        if won.is_finite() and won == won.to_integral_value():
+            return int(won)
+    except InvalidOperation:
+        pass
+    raise ValueError(f"Invalid NHIS expense in thousand won: {value!r}")
+
+
 def collect_rows(raw, year):
     table = csv.DictReader(io.StringIO(text_from_file(raw)))
     columns = {csv_key(name): name for name in table.fieldnames or ()}
@@ -79,7 +90,7 @@ def collect_rows(raw, year):
         region = region_name(raw_region)
         if region is None or region in rows:
             raise ValueError(f"Unexpected or repeated province {raw_region!r}")
-        insurer, total = (int(row[column].strip().replace(",", "")) * 1_000
+        insurer, total = (won_from_thousands(row[column])
                           for column in (insurer_column, total_column))
         if not 0 < insurer <= total:
             raise ValueError(f"Invalid NHIS expenses for {year} {region}")
