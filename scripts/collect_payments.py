@@ -85,10 +85,10 @@ def main():
     if DATA.exists():
         with DATA.open(encoding="utf-8-sig", newline="") as stream:
             existing = {row["period"]: row for row in csv.DictReader(stream)}
+    refreshed_years = {row["period"].split()[0] for row in latest}
+    existing = {period: row for period, row in existing.items()
+                if " " not in period or period.split()[0] not in refreshed_years}
     existing.update({row["period"]: row for row in latest})
-    for period in list(existing):
-        if " " in period and period.split()[0] in existing:
-            del existing[period]
     temp = DATA.with_suffix(".tmp")
     with temp.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=FIELDS, lineterminator="\n")

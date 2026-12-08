@@ -30,6 +30,10 @@ jobs:
         id: hira
         continue-on-error: true
         run: python3 scripts/collect_hira.py
+      - name: Collect NHIS provincial history
+        id: nhis_regions
+        continue-on-error: true
+        run: python3 scripts/collect_nhis_regions.py --history
       - name: Update the dashboard and commit retrieved data
         run: |
           python3 scripts/build_dashboard.py
@@ -42,7 +46,7 @@ jobs:
           git commit -m "Refresh medical expense statistics"
           git push
       - name: Report collection errors
-        if: steps.nhis.outcome == 'failure' || steps.hira.outcome == 'failure'
+        if: steps.nhis.outcome == 'failure' || steps.hira.outcome == 'failure' || steps.nhis_regions.outcome == 'failure'
         run: |
           echo "::error::A data source failed. Earlier data was retained for any source that did not update."
           exit 1

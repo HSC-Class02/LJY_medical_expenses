@@ -1,6 +1,6 @@
 """Download HIRA public claims and group additive amounts by specialty or province."""
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 import csv
 from pathlib import Path
 import re
@@ -22,6 +22,8 @@ AGGREGATES = {"계", "합계", "총계", "소계", "전체", "전국", "전국�
 SOURCES = {
     "15139382": ("departments", "전국. 병원급 진료과목과 의원급 표시과목을 같은 표기 기준으로 집계. 약국 제외."),
     "15139381": ("regions", "의료기관 소재지 시도별 진료. 약국 제외."),
+    "15055562": ("department_clinic_regions", "의원급의 표시과목 및 의료기관 소재지 기준. 약국 제외."),
+    "15055565": ("department_hospital_regions", "병원급 이상의 진료과목 및 의료기관 소재지 기준. 약국 제외."),
     "15055561": ("regions", "시군구 자료를 의료기관 소재지 시도별로 합계. 약국 제외."),
 }
 
@@ -63,9 +65,11 @@ def collect_rows(dataset, raw, year=None):
     if any("천원" in header_key(field) or "백만원" in header_key(field)
            for field in (insurer_field, total_field)):
         raise ValueError("Unexpected HIRA amount unit. Review the original source.")
-    if series == "departments":
+    cross_region = series in ("department_clinic_regions", "department_hospital_regions")
+    if series == "departments" or cross_region:
         group_field = find_column(fields, "진료과목", "표시과목", "진료과목명", "표시과목명")
-        detail_field = find_column(fields, "의료기관종별", "요양기관종별", "종별")
+        detail_field = (find_column(fields, "시도", "시도명", "시도구분") if cross_region
+                        else find_column(fields, "의료기관종별", "요양기관종별", "종별"))
     else:
         group_field = find_column(fields, "시도", "시도명", "시도구분")
         detail_field = find_column(fields, "시군구", "시군구명") if dataset == "15055561" else find_column(
@@ -74,6 +78,7 @@ def collect_rows(dataset, raw, year=None):
 
     grouped = defaultdict(lambda: [0, 0])
     seen = set()
+    source_keys = Counter()
     for row in table:
         group, detail = row[group_field].strip(), row[detail_field].strip()
         if header_key(group) in AGGREGATES or header_key(detail) in AGGREGATES:
@@ -86,9 +91,16 @@ def collect_rows(dataset, raw, year=None):
         if not group or not detail:
             raise ValueError("Unlabeled category in the HIRA CSV")
         source_key = (period, group, detail)
-        if source_key in seen:
-            raise ValueError(f"Duplicate HIRA source key {source_key}")
-        seen.add(source_key)
+        signature = tuple(row[field] for field in fields)
+        if signature in seen:
+            continue
+        seen.add(signature)
+        source_keys[source_key] += 1
+        location = ""
+        if cross_region:
+            location = region_name(detail)
+            if location is None:
+                raise ValueError(f"Unexpected province {detail!r}")
         if series == "regions":
             normalized = region_name(group)
             if normalized is None:
@@ -97,23 +109,29 @@ def collect_rows(dataset, raw, year=None):
         insurer, total = [int(row[name].strip().replace(",", "")) for name in (insurer_field, total_field)]
         if not 0 <= insurer <= total:
             raise ValueError(f"Invalid HIRA amounts in {source_key}")
-        grouped[period, group][0] += insurer
-        grouped[period, group][1] += total
+        grouped[period, group, location][0] += insurer
+        grouped[period, group, location][1] += total
 
-    periods = {period for period, group in grouped}
+    repeated = [key for key, count in source_keys.items() if count > 1]
+    if repeated:
+        print(f"{dataset}: combined distinct rows with the same published category: {repeated[:10]}")
+
+    periods = {period for period, group, location in grouped}
     if not periods:
         raise ValueError(f"No usable entries from {dataset}")
     for period in periods:
         categories = {group for row_year, group in grouped if period == row_year}
         if series == "regions" and len(categories) < (17 if int(period) >= 2013 else 16):
             raise ValueError(f"Incomplete provincial coverage for {period}")
-        if series == "departments" and not {"내과", "정형외과", "이비인후과"} <= categories:
+        if cross_region and {location for row_year, group, location in grouped if row_year == period} != set(REGIONS):
+            raise ValueError(f"Incomplete province list for {period}")
+        if (series == "departments" or cross_region) and not {"내과", "정형외과", "이비인후과"} <= categories:
             raise ValueError(f"Core specialty rows missing for {period}")
     return [
         dict(period=period, label=group, insurer=insurer, copay=total - insurer,
              noncovered="", total=total, source=detail_url(dataset),
-             note=note + " 진료연도·심사결정 기준. 선별급여 포함.", region="")
-        for (period, group), (insurer, total) in sorted(grouped.items())
+             note=note + " 진료연도·심사결정 기준. 선별급여 포함.", region=location)
+        for (period, group, location), (insurer, total) in sorted(grouped.items())
     ]
 
 
@@ -128,7 +146,7 @@ def store_rows(series, updated):
     with temp.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=FIELDS, lineterminator="\n")
         writer.writeheader()
-        writer.writerows(sorted(remaining + updated, key=lambda row: (row["period"], row["label"])))
+        writer.writerows(sorted(remaining + updated, key=lambda row: (row["period"], row.get("region", ""), row["label"])))
     temp.replace(path)
 
 
@@ -145,7 +163,7 @@ def main():
         return
 
     failures = []
-    datasets = (args.dataset,) if args.dataset else ("15139382", "15139381")
+    datasets = (args.dataset,) if args.dataset else ("15139382", "15139381", "15055562", "15055565")
     for dataset in datasets:
         series = SOURCES[dataset][0]
         try:

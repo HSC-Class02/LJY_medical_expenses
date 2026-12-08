@@ -193,6 +193,20 @@ const definition = {
     method: "의원급 표시과목, 심사일 기준, 원자료 단위 억 원. 이 표에서 공단부담금과 환자부담금은 별도로 공개되지 않습니다.",
     sources: [["건강보험통계연보 의원 표시과목별 진료비 심사실적", "https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73"]]
   },
+  department_clinic_regions: {
+    label: "시도별 의원 표시과목 급여",
+    title: "시도별 의원 표시과목 급여 진료비",
+    context: "의료기관 소재지와 의원 표시과목을 선택할 수 있습니다.",
+    method: "건강보험 급여 청구 심사결정액. 급여 환자부담금은 요양급여비용에서 보험자부담금을 제외한 금액입니다.",
+    sources: [["심사평가원 의원급 표시과목별 시도별 진료비 통계", "https://www.data.go.kr/data/15055562/fileData.do"]]
+  },
+  department_hospital_regions: {
+    label: "시도별 병원 진료과목 급여",
+    title: "시도별 병원급 이상 진료과목 급여 진료비",
+    context: "병원급 이상 의료기관의 소재지와 진료과목을 선택할 수 있습니다.",
+    method: "건강보험 급여 청구 심사결정액. 급여 환자부담금은 요양급여비용에서 보험자부담금을 제외한 금액입니다.",
+    sources: [["심사평가원 병원급 이상 진료과목별 시도별 진료비 통계", "https://www.data.go.kr/data/15055565/fileData.do"]]
+  },
   department_region_preview: {
     label: "2025년 시도·의원 표시과목 공개 일부",
     title: "시도별 의원급 급여 진료비",
@@ -226,7 +240,7 @@ const definition = {
 };
 const tabs = {
   national: ["national", "payments"],
-  departments: ["departments", "department_region_preview", "department_clinic_history", "department_noncovered"],
+  departments: ["departments", "department_hospital_regions", "department_clinic_regions", "department_region_preview", "department_clinic_history", "department_noncovered"],
   regions: ["regions", "regions_nhis", "region_noncovered"]
 };
 const metrics = [
@@ -312,8 +326,10 @@ function changeTab(key, focus = false) {
       if (focus) button.focus();
     }
   }
-  const firstAvailable = tabs[key].find(series => rowsFor(series).length > 0);
-  fillOptions(element("series"), tabs[key].map(series => [series, definition[series].label]), firstAvailable);
+  const options = tabs[key].filter(series => series !== "department_region_preview" ||
+    !dataset.department_clinic_regions?.length);
+  const firstAvailable = options.find(series => dataset[series]?.length);
+  fillOptions(element("series"), options.map(series => [series, definition[series].label]), firstAvailable);
   updateFilters(true);
 }
 function updateFilters(reset = false) {

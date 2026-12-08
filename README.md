@@ -15,6 +15,10 @@
 
 전국 실태조사의 비급여는 치료 목적 진료를 기준으로 추정합니다. 2006–2013년 본인부담금과 총액은 공개 본인부담률로 계산한 값입니다. 금액은 CSV에서 원 단위로 표기하고, 원자료의 단위와 반올림 한계는 비고에 기록했습니다. 월별 비급여 보고액은 연간 급여 심사·지급액과 합산할 수 없습니다. 비어 있는 값은 해당 자료에서 확인하지 못한 금액입니다.
 
+## 확인 가능한 집계 기간
+
+전국 실태조사는 2006~2024년이며, 급여 지급실적은 1999~2025년 및 2026년 1~9월 누계입니다. 진료과와 지역은 각 탭의 자료 유형 및 기간 선택 목록에서 공개된 범위를 확인할 수 있습니다. 지역별 비급여 환자부담 총액은 확인한 공식 공개 자료에서 제공되지 않습니다.
+
 ## 자료 갱신
 
 [Actions → Collect official medical expense data](https://github.com/HSC-Class02/LJY_medical_expenses/actions/workflows/collect.yml)에서 실행할 수 있습니다. 전국 보장률 추정액과 월별 비급여는 공단 발표 표에 맞춰 CSV를 갱신합니다. 공공데이터포털의 심평원 자료는 공공누리 제1유형이며, 자료명과 원본 링크는 각 행에 담았습니다.
@@ -22,6 +26,7 @@
 ```sh
 python3 scripts/collect_payments.py
 python3 scripts/collect_hira.py
+python3 scripts/collect_nhis_regions.py --history
 python3 scripts/build_dashboard.py
 ```
 

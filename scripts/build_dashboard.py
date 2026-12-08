@@ -8,6 +8,7 @@ SERIES = (
     "national", "payments", "departments", "regions",
     "department_noncovered", "region_noncovered",
     "department_clinic_history", "department_region_preview", "regions_nhis",
+    "department_clinic_regions", "department_hospital_regions",
 )
 AMOUNTS = ("insurer", "copay", "noncovered", "total")
 
