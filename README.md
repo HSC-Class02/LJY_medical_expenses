@@ -1,5 +1,5 @@
 # 국민건강보험 의료비 통계
-
+<<대시보드>> https://hsc-class02.github.io/LJY_medical_expenses/
 [대시보드 HTML 다운로드](https://github.com/HSC-Class02/LJY_medical_expenses/raw/refs/heads/main/index.html) · [CSV 데이터](data/)
 
 `index.html`을 내려받아 브라우저로 열면 전국 추이, 진료과목별, 지역별 탭을 이용할 수 있습니다. HTML에 데이터가 포함되어 있어 인터넷 연결 없이도 열립니다.
