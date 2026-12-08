@@ -65,8 +65,11 @@ def collect_rows(raw, year):
         raise ValueError(f"Unexpected NHIS CSV headers: {table.fieldnames}")
 
     rows = {}
+    types = set()
     for row in table:
-        if csv_key(row[type_column]) != "건강보험":
+        payer = csv_key(row[type_column])
+        types.add(payer)
+        if not re.fullmatch(r"[0-9]*(?:건강보험|건보|의료보험)(?:합계|전체|계)?", payer):
             continue
         raw_region = (row[region_column] or "").strip()
         if csv_key(raw_region) in {"전국", "전국계", "총계", "계", "합계", "전체"}:
@@ -82,7 +85,7 @@ def collect_rows(raw, year):
                             noncovered="", total=total, source=SOURCE, note=NOTE)
     if set(rows) != set(REGIONS):
         missing = ", ".join(region for region in REGIONS if region not in rows)
-        raise ValueError(f"The NHIS file has incomplete province coverage. Missing: {missing}")
+        raise ValueError(f"The NHIS file has incomplete province coverage. Missing: {missing}; payer values: {sorted(types)}")
     return [rows[region] for region in REGIONS]
 
 
