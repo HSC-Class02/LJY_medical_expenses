@@ -69,7 +69,9 @@ def collect_rows(raw, year):
     for row in table:
         payer = csv_key(row[type_column])
         types.add(payer)
-        if not re.fullmatch(r"[0-9]*(?:건강보험|건보|의료보험)(?:합계|전체|계)?", payer):
+        # Historic editions encode health insurance as 건강, alongside 의료1종 and 의료2종.
+        is_health_insurance = payer == "건강보험" or (year <= 2023 and payer == "건강")
+        if not is_health_insurance:
             continue
         raw_region = (row[region_column] or "").strip()
         if csv_key(raw_region) in {"전국", "전국계", "총계", "계", "합계", "전체"}:
