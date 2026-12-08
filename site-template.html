@@ -130,8 +130,9 @@ footer { border-top: 1px solid var(--line); padding: 1rem 0 2rem; font-size: .85
       <div id="chart" class="chart" aria-hidden="true"></div>
     </section>
     <section id="annual-growth" class="card" aria-labelledby="growth-title" hidden>
-      <div class="heading"><h3 id="growth-title">연간 의료비 증가율</h3></div>
-      <p id="growth-method" class="context">2006년을 기준으로 2007년부터 전년 대비 증가율을 표시합니다. 계산식은 (해당 연도 금액 − 전년 금액) ÷ 전년 금액 × 100입니다.</p>
+      <div class="heading"><h3 id="growth-title">연간 의료비 금액 및 증가율</h3></div>
+      <p id="growth-method" class="context">2007~2025년 금액을 조 원 단위로 표시합니다. 괄호 안은 같은 집계 기준의 전년 대비 증가율입니다. 2007년은 2006년 금액과 비교했습니다.</p>
+      <p id="growth-payment-note" class="context" hidden>2025년 진료비 실태조사 결과는 확인되지 않았습니다. 공단부담금과 개인급여는 <a href="https://www.nhis.or.kr/announce/wbhaec11406m01.do">공단 급여 지급실적</a>이며, 증가율은 2024년 지급실적을 기준으로 계산했습니다. 개인비급여와 총의료비는 미공표입니다.</p>
       <p id="growth-baseline" class="context" hidden>2006년은 기준 연도입니다. 증가율은 2007년부터 조회할 수 있습니다.</p>
       <div id="growth-scroller" class="scroller" tabindex="0" role="region" aria-label="연간 의료비 증가율 표">
         <table aria-describedby="growth-method">
@@ -356,7 +357,9 @@ function updateFilters(reset = false) {
   const key = element("series").value;
   const info = definition[key];
   const rows = rowsFor(key);
-  const periods = unique(rows.map(row => row.period)).sort(byName.compare).reverse();
+  const periods = unique(rows.map(row => row.period));
+  if (key === "national" && !periods.includes("2025")) periods.push("2025");
+  periods.sort(byName.compare).reverse();
   const period = element("period");
   const scope = element("region");
   const item = element("item");
@@ -404,18 +407,20 @@ function render(key, info, rows) {
   element("context").textContent = info.context;
   element("method").textContent = info.method;
   const hasData = visible.some(row => shownMetrics.some(([name]) => isMoney(row[name])));
-  element("empty").hidden = hasData;
+  const selectedPeriod = element("period").value;
+  const hasGrowth = key === "national" && (hasData || selectedPeriod === "2025");
+  element("empty").hidden = hasData || hasGrowth;
   element("empty-context").textContent = info.empty || "출처와 집계 기준에서 공개 자료를 확인할 수 있습니다.";
   element("visualization").hidden = !hasData;
-  element("annual-growth").hidden = !hasData || key !== "national";
+  element("annual-growth").hidden = !hasGrowth;
   element("table-section").hidden = !hasData;
   element("download").disabled = !hasData;
   element("kpis").hidden = !hasData;
   renderSources(info, visible);
+  if (hasGrowth) renderGrowthTable(selectedPeriod);
   if (!hasData) return;
   renderKpis(visible[0], timeSeries, shownMetrics);
   renderChart(visible, timeSeries);
-  if (key === "national") renderGrowthTable(visible);
   renderTable(visible, timeSeries);
 }
 function renderSources(info, rows) {
@@ -485,24 +490,40 @@ function renderChart(rows, timeSeries) {
     return line;
   }));
 }
-function renderGrowthTable(rows) {
+function renderGrowthTable(selectedPeriod) {
   const annual = new Map(rowsFor("national").map(row => [row.period, row]));
-  const measured = rows.filter(row => /^\d{4}$/.test(row.period) && Number(row.period) > 2006).reverse();
-  element("growth-baseline").hidden = measured.length > 0;
-  element("growth-scroller").hidden = measured.length === 0;
-  element("growth-rows").replaceChildren(...measured.map(row => {
-    const previous = annual.get(String(Number(row.period) - 1));
+  const years = Array.from({length: 2025 - 2007 + 1}, (_, index) => String(2007 + index))
+    .filter(year => !selectedPeriod || year === selectedPeriod);
+  const showPayment2025 = years.includes("2025") && !annual.has("2025");
+  const payments = showPayment2025
+    ? new Map(rowsFor("payments").map(row => [row.period, row])) : null;
+
+  const baseline = element("growth-baseline");
+  baseline.hidden = years.length > 0;
+  baseline.textContent = selectedPeriod === "2006"
+    ? "2006년은 기준 연도입니다. 증가율은 2007년부터 조회할 수 있습니다."
+    : "증가율은 2007~2025년에 대해 표시합니다.";
+  element("growth-scroller").hidden = years.length === 0;
+  element("growth-payment-note").hidden = !showPayment2025;
+  element("growth-rows").replaceChildren(...years.map(year => {
+    const usePayments = year === "2025" && showPayment2025;
+    const series = usePayments ? payments : annual;
+    const current = series.get(year);
+    const previous = series.get(String(Number(year) - 1));
     const line = node("tr");
-    const label = node("th", periodLabel(row.period));
+    const label = node("th", periodLabel(year));
     label.scope = "row";
+    if (usePayments) label.append(node("br"), node("small", "급여 지급 기준"));
     line.append(label);
     for (const key of ["insurer", "copay", "noncovered", "total"]) {
+      const amount = current?.[key];
+      if (!isMoney(amount)) {
+        line.append(node("td", usePayments ? "미공표" : "—", "missing"));
+        continue;
+      }
       const base = previous?.[key];
-      const amount = row[key];
-      const rate = isMoney(base) && base > 0 && isMoney(amount)
-        ? (amount - base) / base : null;
-      line.append(node("td", rate === null ? "—" : growthPercent.format(rate),
-        rate === null ? "missing" : undefined));
+      const rate = isMoney(base) && base > 0 ? growthPercent.format((amount - base) / base) : "—";
+      line.append(node("td", fmt.format(amount / 1e12) + "조 원 (" + rate + ")"));
     }
     return line;
   }));
