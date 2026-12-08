@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="국민건강보험 진료비의 공단부담금, 법정 본인부담금 및 비급여 부담금 통계">
+<title>국민건강보험 의료비 통계</title>
+<style>
+:root {
+  color-scheme: light;
+  --paper: #fff;
+  --background: #f4f7f6;
+  --ink: #142b2c;
+  --muted: #496261;
+  --line: #d8e4e2;
+  --accent: #0b514b;
+  --insurer: #17645f;
+  --copay: #148783;
+  --noncovered: #cc7947;
+  --radius: 14px;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--background); color: var(--ink); font: 15px/1.6 system-ui, "Malgun Gothic", sans-serif; word-break: keep-all; }
+button, select { font: inherit; }
+button, select, a { -webkit-tap-highlight-color: transparent; }
+a { color: var(--accent); text-underline-offset: 3px; }
+button:focus-visible, select:focus-visible, a:focus-visible, .scroller:focus-visible { outline: 3px solid #a94b20; outline-offset: 3px; }
+.wrap { width: min(1120px, 100% - 2.5rem); margin-inline: auto; }
+.hero { background: #103737; color: #f4fffc; padding: clamp(2.1rem, 6vw, 4.3rem) 0 clamp(2rem, 5vw, 3.6rem); border-bottom: 5px solid #348981; }
+.hero .kicker { font-size: .82rem; font-weight: 750; letter-spacing: .08em; color: #bfe2d9; margin: 0 0 .4rem; }
+h1 { margin: 0; font-size: clamp(1.9rem, 4.4vw, 3.7rem); line-height: 1.23; letter-spacing: -.055em; }
+.hero .sub { margin: .8rem 0 0; color: #d7ebe7; font-size: clamp(.9rem, 2.5vw, 1.06rem); }
+main { padding: 1.55rem 0 3rem; }
+.tabbar { display: flex; gap: .24rem; border-bottom: 1px solid var(--line); margin-bottom: 1.25rem; overflow: auto; }
+.tabbar button { color: var(--muted); min-height: 3rem; padding: .65rem clamp(.75rem, 3vw, 1.45rem); border: 0; border-bottom: 3px solid transparent; background: transparent; cursor: pointer; white-space: nowrap; font-weight: 650; }
+.tabbar button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 800; }
+.card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: clamp(1rem, 2.8vw, 1.55rem); margin-bottom: .9rem; min-width: 0; }
+.heading { display: flex; flex-wrap: wrap; gap: .5rem 1rem; justify-content: space-between; align-items: center; }
+h2, h3, p { margin: 0; }
+h2 { font-size: clamp(1.23rem, 3vw, 1.55rem); letter-spacing: -.035em; }
+h3 { font-size: 1.075rem; letter-spacing: -.025em; }
+.context { color: var(--muted); font-size: .91rem; margin-top: .35rem; overflow-wrap: anywhere; }
+.filters { display: flex; align-items: end; gap: .75rem; flex-wrap: wrap; margin-top: 1rem; }
+.filter { display: grid; gap: .2rem; min-width: min(100%, 9rem); }
+.filter span { font-size: .83rem; font-weight: 750; }
+select { width: 100%; color: var(--ink); background: #f8fbfa; border: 1px solid #b2ccca; border-radius: 7px; padding: .45rem .65rem; min-height: 2.55rem; }
+.download { margin-left: auto; color: var(--accent); background: #eaf5f1; border: 1px solid #acd1c8; border-radius: 7px; padding: .45rem .75rem; min-height: 2.55rem; cursor: pointer; font-weight: 700; }
+.download:disabled { cursor: default; opacity: .55; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: .65rem; margin-bottom: .9rem; }
+.kpi { background: var(--paper); border: 1px solid var(--line); border-top: 3px solid var(--kpi-color, #8a9c99); border-radius: 10px; padding: .75rem 1rem; min-width: 0; }
+.kpi p { font-size: .85rem; color: var(--muted); }
+.kpi strong { display: block; font-size: clamp(1.16rem, 2.8vw, 1.6rem); letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.kpi small { color: var(--muted); font-size: .75rem; }
+.covered { --kpi-color: #486b66; }
+.insurer { --kpi-color: var(--insurer); }
+.copay { --kpi-color: var(--copay); }
+.noncovered { --kpi-color: var(--noncovered); }
+.total { --kpi-color: #526c8d; }
+.legend { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin: .8rem 0; font-size: .84rem; color: var(--muted); }
+.legend-item { display: inline-flex; align-items: center; gap: .35rem; }
+.swatch { width: .8rem; height: .8rem; border-radius: 2px; background: var(--kpi-color); }
+.chart { display: grid; gap: .66rem; }
+.chart-row { display: grid; grid-template-columns: minmax(4.8rem, 9.5rem) minmax(1rem, 1fr) minmax(5.6rem, 7.5rem); column-gap: .55rem; align-items: center; }
+.chart-label { font-size: .86rem; line-height: 1.3; overflow-wrap: anywhere; }
+.track { background: #edf3f1; height: .88rem; border-radius: 3px; overflow: hidden; display: flex; }
+.bar { flex: none; height: 100%; background: var(--kpi-color); }
+.chart-amount { font-size: .84rem; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 700; }
+.scroller { overflow-x: auto; margin-top: .7rem; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; white-space: nowrap; }
+th, td { border-bottom: 1px solid #e0eae7; padding: .53rem .75rem; text-align: right; }
+thead th { background: #eaf2f0; color: #244441; font-size: .85rem; }
+tbody tr:nth-child(even) { background: #f8fbfa; }
+th:first-child, td:first-child, .text-cell { text-align: left; }
+tr:last-child td, tr:last-child th { border-bottom: 0; }
+tbody th { font-weight: 650; }
+tbody td.missing { color: var(--muted); }
+.empty { display: grid; gap: .4rem; color: var(--muted); padding-block: 1rem; }
+.empty strong { color: var(--ink); }
+.sources ul { margin: .45rem 0 0; padding-left: 1.3rem; overflow-wrap: anywhere; }
+.sources li { margin: .2rem 0; }
+footer { border-top: 1px solid var(--line); padding: 1rem 0 2rem; font-size: .85rem; color: var(--muted); }
+@media (max-width: 600px) {
+  .wrap { width: calc(100% - 1.15rem); }
+  .chart-row { grid-template-columns: minmax(4.2rem, 28%) minmax(1rem, 1fr) minmax(4rem, 27%); column-gap: .35rem; }
+  .chart-amount { font-size: .74rem; }
+  .filter { flex: 1 1 7rem; }
+  .download { margin-left: 0; width: 100%; }
+}
+@media print {
+  .tabbar, .filters, footer { display: none; }
+  .hero { padding: .5rem 0; background: white; color: black; border-bottom: 1px solid black; }
+  .hero .kicker, .hero .sub { color: black; }
+  .card { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <p class="kicker">대한민국 건강보험 통계</p>
+    <h1>국민건강보험 의료비 통계</h1>
+    <p class="sub">공단부담금, 급여 환자부담금 및 비급여 환자부담금을 전국·진료과목·지역별로 확인합니다.</p>
+  </div>
+</header>
+<main class="wrap">
+  <nav class="tabbar" aria-label="의료비 통계 구분" role="tablist">
+    <button id="tab-national" type="button" role="tab" aria-selected="true" aria-controls="statistics" data-tab="national">전국 추이</button>
+    <button id="tab-departments" type="button" role="tab" aria-selected="false" aria-controls="statistics" data-tab="departments" tabindex="-1">진료과목별</button>
+    <button id="tab-regions" type="button" role="tab" aria-selected="false" aria-controls="statistics" data-tab="regions" tabindex="-1">지역별</button>
+  </nav>
+  <section id="statistics" role="tabpanel" aria-labelledby="tab-national">
+    <section class="card">
+      <div class="heading"><h2 id="title">전국 의료비 추이</h2></div>
+      <p id="context" class="context"></p>
+      <div class="filters">
+        <label class="filter"><span>통계 구분</span><select id="series"></select></label>
+        <label id="period-filter" class="filter"><span>기준 기간</span><select id="period"></select></label>
+        <label id="region-filter" class="filter" hidden><span>시도</span><select id="region"></select></label>
+        <label id="item-filter" class="filter" hidden><span id="item-label">항목</span><select id="item"></select></label>
+        <label class="filter"><span>표 단위</span><select id="unit"><option value="100000000">억원</option><option value="1000000">백만원</option><option value="1">원</option></select></label>
+        <button type="button" class="download" id="download">표 CSV 받기</button>
+      </div>
+    </section>
+    <div id="kpis" class="kpis"></div>
+    <section id="visualization" class="card">
+      <div class="heading"><h3 id="chart-title">의료비 구성</h3></div>
+      <p id="chart-note" class="context"></p>
+      <div id="legend" class="legend" aria-hidden="true"></div>
+      <div id="chart" class="chart" aria-hidden="true"></div>
+    </section>
+    <section id="table-section" class="card">
+      <div class="heading"><h3>상세 데이터</h3><span id="table-status" class="context" aria-live="polite"></span></div>
+      <p id="table-unit" class="context"></p>
+      <div class="scroller" tabindex="0" role="region" aria-label="의료비 상세 데이터 표"><table id="table"></table></div>
+    </section>
+    <section id="empty" class="card empty" aria-live="polite" hidden>
+      <strong id="empty-heading">이 조건으로 표시할 집계값이 없습니다.</strong>
+      <p id="empty-context"></p>
+    </section>
+    <section class="card sources">
+      <h3>출처와 집계 기준</h3>
+      <p id="method" class="context"></p>
+      <ul id="links"></ul>
+      <ul id="notes" hidden></ul>
+    </section>
+  </section>
+  <noscript><p class="card">대시보드를 보려면 브라우저에서 자바스크립트를 활성화해 주세요.</p></noscript>
+</main>
+<footer>
+  <div class="wrap"><a href="https://github.com/HSC-Class02/LJY_medical_expenses">GitHub 저장소 · 데이터 및 수집 코드</a></div>
+</footer>
+<script type="application/json" id="expense-data">{"national":[{"period":"2006","label":"2006년","insurer":21000000000000,"copay":7200000000000,"noncovered":4400000000000,"total":32600000000000,"source":"https://kiri.or.kr/PDF/weeklytrend/20220103/trend20220103_3.pdf#page=2","note":"공단부담금·비급여는 공단 공표값. 본인부담금과 총액은 공표 본인부담률 22.1%를 적용한 계산값(심평원 정책동향 2011년 조사 재인용, 원자료 0.1조 원 및 0.1%p 단위)."},{"period":"2007","label":"2007년","insurer":24300000000000,"copay":8400000000000,"noncovered":5100000000000,"total":37800000000000,"source":"https://kiri.or.kr/PDF/weeklytrend/20220103/trend20220103_3.pdf#page=2","note":"공단부담금·비급여는 공단 공표값. 본인부담금과 총액은 공표 본인부담률 22.3%를 적용한 계산값(심평원 정책동향 2011년 조사 재인용, 원자료 0.1조 원 및 0.1%p 단위)."},{"period":"2008","label":"2008년","insurer":25700000000000,"copay":9000000000000,"noncovered":6400000000000,"total":41100000000000,"source":"https://kiri.or.kr/PDF/weeklytrend/20220103/trend20220103_3.pdf#page=2","note":"공단부담금·비급여는 공단 공표값. 본인부담금과 총액은 공표 본인부담률 21.9%를 적용한 계산값(심평원 정책동향 2011년 조사 재인용, 원자료 0.1조 원 및 0.1%p 단위)."},{"period":"2009","label":"2009년","insurer":29600000000000,"copay":9700000000000,"noncovered":6200000000000,"total":45500000000000,"source":"https://kiri.or.kr/PDF/weeklytrend/20220103/trend20220103_3.pdf#page=2","note":"공단부담금·비급여는 공단 공표값. 본인부담금과 총액은 공표 본인부담률 21.3%를 적용한 계산값(심평원 정책동향 2011년 조사 재인용, 원자료 0.1조 원 및 0.1%p 단위)."},{"period":"2010","label":"2010년","insurer":32900000000000,"copay":10700000000000,"noncovered":8200000000000,"total":51800000000000,"source":"https://kiri.or.kr/PDF/weeklytrend/20220103/trend20220103_3.pdf#page=2","note":"공단부담금·비급여는 공단 공표값. 본인부담금과 총액은 공표 본인부담률 20.6%를 적용한 계산값(심평원 정책동향 2011년 조사 재인용, 원자료 0.1조 원 및 0.1%p 단위)."},{"period":"2011","label":"2011년","insurer":35100000000000,"copay":11200000000000,"noncovered":9500000000000,"total":55800000000000,"source":"https://kiri.or.kr/PDF/weeklytrend/20220103/trend20220103_3.pdf#page=2","note":"공단부담금·비급여는 공단 공표값. 본인부담금과 총액은 공표 본인부담률 20.0%를 적용한 계산값(2020년도 보도자료 붙임 1, 원자료 0.1조 원 및 0.1%p 단위)."},{"period":"2012","label":"2012년","insurer":36100000000000,"copay":11700000000000,"noncovered":9900000000000,"total":57700000000000,"source":"https://kiri.or.kr/PDF/weeklytrend/20220103/trend20220103_3.pdf#page=2","note":"공단부담금·비급여는 공단 공표값. 본인부담금과 총액은 공표 본인부담률 20.3%를 적용한 계산값(2020년도 보도자료 붙임 1, 원자료 0.1조 원 및 0.1%p 단위)."},{"period":"2013","label":"2013년","insurer":38500000000000,"copay":12400000000000,"noncovered":11200000000000,"total":62100000000000,"source":"https://kiri.or.kr/PDF/weeklytrend/20220103/trend20220103_3.pdf#page=2","note":"공단부담금·비급여는 공단 공표값. 본인부담금과 총액은 공표 본인부담률 20.0%를 적용한 계산값(2020년도 보도자료 붙임 1, 원자료 0.1조 원 및 0.1%p 단위)."},{"period":"2014","label":"2014년","insurer":41500000000000,"copay":13000000000000,"noncovered":11200000000000,"total":65700000000000,"source":"https://kiri.or.kr/PDF/weeklytrend/20220103/trend20220103_3.pdf#page=2","note":"국민건강보험공단 공표 추정치. 각 금액은 0.1조 원 단위로 반올림되어 합계와 차이가 날 수 있음."},{"period":"2015","label":"2015년","insurer":44000000000000,"copay":14000000000000,"noncovered":11500000000000,"total":69500000000000,"source":"https://kiri.or.kr/PDF/weeklytrend/20240603/trend20240603_2.pdf#page=3","note":"국민건강보험공단 공표 추정치. 각 금액은 0.1조 원 단위로 반올림되어 합계와 차이가 날 수 있음."},{"period":"2016","label":"2016년","insurer":48900000000000,"copay":15800000000000,"noncovered":13500000000000,"total":78100000000000,"source":"https://kiri.or.kr/PDF/weeklytrend/20240603/trend20240603_2.pdf#page=3","note":"국민건강보험공단 공표 추정치. 각 금액은 0.1조 원 단위로 반올림되어 합계와 차이가 날 수 있음."},{"period":"2017","label":"2017년","insurer":52500000000000,"copay":16900000000000,"noncovered":14300000000000,"total":83700000000000,"source":"https://kiri.or.kr/PDF/weeklytrend/20260105/trend20260105_1.pdf#page=2","note":"국민건강보험공단 공표 추정치. 각 금액은 0.1조 원 단위로 반올림되어 합계와 차이가 날 수 있음."},{"period":"2018","label":"2018년","insurer":59500000000000,"copay":18300000000000,"noncovered":15500000000000,"total":93300000000000,"source":"https://kiri.or.kr/PDF/weeklytrend/20260105/trend20260105_1.pdf#page=2","note":"국민건강보험공단 공표 추정치. 각 금액은 0.1조 원 단위로 반올림되어 합계와 차이가 날 수 있음."},{"period":"2019","label":"2019년","insurer":66300000000000,"copay":20300000000000,"noncovered":16600000000000,"total":103300000000000,"source":"https://kiri.or.kr/PDF/weeklytrend/20260105/trend20260105_1.pdf#page=2","note":"국민건강보험공단 공표 추정치. 각 금액은 0.1조 원 단위로 반올림되어 합계와 차이가 날 수 있음."},{"period":"2020","label":"2020년","insurer":67100000000000,"copay":20100000000000,"noncovered":15600000000000,"total":102800000000000,"source":"https://kiri.or.kr/PDF/weeklytrend/20260105/trend20260105_1.pdf#page=2","note":"국민건강보험공단 공표 추정치. 각 금액은 0.1조 원 단위로 반올림되어 합계와 차이가 날 수 있음."},{"period":"2021","label":"2021년","insurer":71600000000000,"copay":22100000000000,"noncovered":17300000000000,"total":111100000000000,"source":"https://kiri.or.kr/PDF/weeklytrend/20260105/trend20260105_1.pdf#page=2","note":"국민건강보험공단 공표 추정치. 각 금액은 0.1조 원 단위로 반올림되어 합계와 차이가 날 수 있음."},{"period":"2022","label":"2022년","insurer":79200000000000,"copay":23700000000000,"noncovered":17600000000000,"total":120600000000000,"source":"https://kiri.or.kr/PDF/weeklytrend/20260105/trend20260105_1.pdf#page=2","note":"국민건강보험공단 공표 추정치. 각 금액은 0.1조 원 단위로 반올림되어 합계와 차이가 날 수 있음."},{"period":"2023","label":"2023년","insurer":86300000000000,"copay":26500000000000,"noncovered":20200000000000,"total":133000000000000,"source":"https://kiri.or.kr/PDF/weeklytrend/20260105/trend20260105_1.pdf#page=2","note":"국민건강보험공단 공표 추정치. 각 금액은 0.1조 원 단위로 반올림되어 합계와 차이가 날 수 있음."},{"period":"2024","label":"2024년","insurer":90000000000000,"copay":26800000000000,"noncovered":21800000000000,"total":138600000000000,"source":"https://kiri.or.kr/PDF/weeklytrend/20260105/trend20260105_1.pdf#page=2","note":"국민건강보험공단 공표 추정치. 각 금액은 0.1조 원 단위로 반올림되어 합계와 차이가 날 수 있음."}],"payments":[{"period":"2003","label":"2003년","insurer":14755198833000,"copay":5986797896000,"noncovered":null,"total":20741996729000,"source":"https://www.nhis.or.kr/bbs7/attachments/8929","note":"2012 건강보험통계연보 제Ⅱ-8표. 건강보험 요양급여 지급기준. 법정 본인부담금은 진료비에서 급여비를 뺀 금액."},{"period":"2004","label":"2004년","insurer":16130487679000,"copay":6375550654000,"noncovered":null,"total":22506038333000,"source":"https://www.nhis.or.kr/bbs7/attachments/8929","note":"2012 건강보험통계연보 제Ⅱ-8표. 건강보험 요양급여 지급기준. 법정 본인부담금은 진료비에서 급여비를 뺀 금액."},{"period":"2005","label":"2005년","insurer":17988570493000,"copay":6872944818000,"noncovered":null,"total":24861515311000,"source":"https://www.nhis.or.kr/bbs7/attachments/8929","note":"2012 건강보험통계연보 제Ⅱ-8표. 건강보험 요양급여 지급기준. 법정 본인부담금은 진료비에서 급여비를 뺀 금액."},{"period":"2006","label":"2006년","insurer":20931599762000,"copay":7478672172000,"noncovered":null,"total":28410271934000,"source":"https://www.nhis.or.kr/bbs7/attachments/8929","note":"2012 건강보험통계연보 제Ⅱ-8표. 건강보험 요양급여 지급기준. 법정 본인부담금은 진료비에서 급여비를 뺀 금액."},{"period":"2007","label":"2007년","insurer":23955697229000,"copay":8433495811000,"noncovered":null,"total":32389193040000,"source":"https://www.nhis.or.kr/bbs7/attachments/8929","note":"2012 건강보험통계연보 제Ⅱ-8표. 건강보험 요양급여 지급기준. 법정 본인부담금은 진료비에서 급여비를 뺀 금액."},{"period":"2008","label":"2008년","insurer":25599914275000,"copay":9269042412000,"noncovered":null,"total":34868956687000,"source":"https://www.nhis.or.kr/bbs7/attachments/8929","note":"2012 건강보험통계연보 제Ⅱ-8표. 건강보험 요양급여 지급기준. 법정 본인부담금은 진료비에서 급여비를 뺀 금액."},{"period":"2009","label":"2009년","insurer":28916433592000,"copay":10422535064000,"noncovered":null,"total":39338968656000,"source":"https://bktimes.net/data/board_notice/1621502163-22.pdf#page=92","note":"2020 건강보험 주요통계 74쪽. 건강보험 요양급여 지급기준. 법정 본인부담금은 진료비에서 급여비를 뺀 금액."},{"period":"2010","label":"2010년","insurer":32496847128000,"copay":11131469727000,"noncovered":null,"total":43628316855000,"source":"https://bktimes.net/data/board_notice/1621502163-22.pdf#page=92","note":"2020 건강보험 주요통계 74쪽. 건강보험 요양급여 지급기준. 법정 본인부담금은 진료비에서 급여비를 뺀 금액."},{"period":"2011","label":"2011년","insurer":34565208400000,"copay":11672697081000,"noncovered":null,"total":46237905481000,"source":"https://bktimes.net/data/board_notice/1621502163-22.pdf#page=92","note":"2020 건강보험 주요통계 74쪽. 건강보험 요양급여 지급기준. 법정 본인부담금은 진료비에서 급여비를 뺀 금액."},{"period":"2012","label":"2012년","insurer":35706807509000,"copay":12124383552000,"noncovered":null,"total":47831191061000,"source":"https://bktimes.net/data/board_notice/1621502163-22.pdf#page=92","note":"2020 건강보험 주요통계 74쪽. 건강보험 요양급여 지급기준. 법정 본인부담금은 진료비에서 급여비를 뺀 금액."},{"period":"2013","label":"2013년","insurer":38123837984000,"copay":12830231804000,"noncovered":null,"total":50954069788000,"source":"https://bktimes.net/data/board_notice/1621502163-22.pdf#page=92","note":"2020 건강보험 주요통계 74쪽. 건강보험 요양급여 지급기준. 법정 본인부담금은 진료비에서 급여비를 뺀 금액."},{"period":"2014","label":"2014년","insurer":40684491193000,"copay":13632547064000,"noncovered":null,"total":54317038257000,"source":"https://bktimes.net/data/board_notice/1621502163-22.pdf#page=92","note":"2020 건강보험 주요통계 74쪽. 건강보험 요양급여 지급기준. 법정 본인부담금은 진료비에서 급여비를 뺀 금액."},{"period":"2015","label":"2015년","insurer":43340393641000,"copay":14614256110000,"noncovered":null,"total":57954649751000,"source":"https://bktimes.net/data/board_notice/1621502163-22.pdf#page=93","note":"2020 건강보험 주요통계 75쪽. 건강보험 요양급여 지급기준. 법정 본인부담금은 진료비에서 급여비를 뺀 금액."},{"period":"2016","label":"2016년","insurer":48323906801000,"copay":16252875386000,"noncovered":null,"total":64576782187000,"source":"https://bktimes.net/data/board_notice/1621502163-22.pdf#page=93","note":"2020 건강보험 주요통계 75쪽. 건강보험 요양급여 지급기준. 법정 본인부담금은 진료비에서 급여비를 뺀 금액."},{"period":"2017","label":"2017년","insurer":51822511315000,"copay":17512662768000,"noncovered":null,"total":69335174083000,"source":"https://bktimes.net/data/board_notice/1621502163-22.pdf#page=93","note":"2020 건강보험 주요통계 75쪽. 건강보험 요양급여 지급기준. 법정 본인부담금은 진료비에서 급여비를 뺀 금액."},{"period":"2018","label":"2018년","insurer":58583552245000,"copay":19074773767000,"noncovered":null,"total":77658326012000,"source":"https://bktimes.net/data/board_notice/1621502163-22.pdf#page=93","note":"2020 건강보험 주요통계 75쪽. 건강보험 요양급여 지급기준. 법정 본인부담금은 진료비에서 급여비를 뺀 금액."},{"period":"2019","label":"2019년","insurer":65167400319000,"copay":21310105645000,"noncovered":null,"total":86477505964000,"source":"https://bktimes.net/data/board_notice/1621502163-22.pdf#page=93","note":"2020 건강보험 주요통계 75쪽. 건강보험 요양급여 지급기준. 법정 본인부담금은 진료비에서 급여비를 뺀 금액."},{"period":"2020","label":"2020년","insurer":65474196628000,"copay":21480272308000,"noncovered":null,"total":86954468936000,"source":"https://bktimes.net/data/board_notice/1621502163-22.pdf#page=93","note":"2020 건강보험 주요통계 75쪽. 건강보험 요양급여 지급기준. 법정 본인부담금은 진료비에서 급여비를 뺀 금액."},{"period":"2021","label":"2021년","insurer":70165433687000,"copay":23335656907000,"noncovered":null,"total":93501090594000,"source":"https://www.nhis.or.kr/announce/wbhaec11406m01.do","note":"건강보험 요양급여 지급기준. 법정 본인부담금은 진료비에서 급여비를 뺀 금액."},{"period":"2022","label":"2022년","insurer":76724969984000,"copay":25702758798000,"noncovered":null,"total":102427728782000,"source":"https://www.nhis.or.kr/announce/wbhaec11406m01.do","note":"건강보험 요양급여 지급기준. 법정 본인부담금은 진료비에서 급여비를 뺀 금액."},{"period":"2023","label":"2023년","insurer":84443600768000,"copay":27958315248000,"noncovered":null,"total":112401916016000,"source":"https://www.nhis.or.kr/announce/wbhaec11406m01.do","note":"건강보험 요양급여 지급기준. 법정 본인부담금은 진료비에서 급여비를 뺀 금액."},{"period":"2024","label":"2024년","insurer":87528381410000,"copay":28722566732000,"noncovered":null,"total":116250948142000,"source":"https://www.nhis.or.kr/announce/wbhaec11406m01.do","note":"건강보험 요양급여 지급기준. 법정 본인부담금은 진료비에서 급여비를 뺀 금액."},{"period":"2025","label":"2025년","insurer":94679552572000,"copay":30392129128000,"noncovered":null,"total":125071681700000,"source":"https://www.nhis.or.kr/announce/wbhaec11406m01.do","note":"건강보험 요양급여 지급기준. 법정 본인부담금은 진료비에서 급여비를 뺀 금액."},{"period":"2026 1~9월","label":"2026년 1~9월","insurer":72727994508000,"copay":23545397022000,"noncovered":null,"total":96273391530000,"source":"https://www.nhis.or.kr/announce/wbhaec11406m01.do","note":"건강보험 요양급여 지급기준. 법정 본인부담금은 진료비에서 급여비를 뺀 금액. 2026년 1~9월 누계."}],"departments":[],"regions":[],"department_noncovered":[{"period":"2023-09","label":"정형외과","insurer":null,"copay":null,"noncovered":117000000000,"total":null,"source":"https://kiri.or.kr/PDF/weeklytrend/20240930/trend20240930_14.pdf","note":"병원급, 594개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2023-09","label":"신경외과","insurer":null,"copay":null,"noncovered":54500000000,"total":null,"source":"https://kiri.or.kr/PDF/weeklytrend/20240930/trend20240930_14.pdf","note":"병원급, 594개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2023-09","label":"내과","insurer":null,"copay":null,"noncovered":44900000000,"total":null,"source":"https://kiri.or.kr/PDF/weeklytrend/20240930/trend20240930_14.pdf","note":"병원급, 594개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2023-09","label":"일반외과","insurer":null,"copay":null,"noncovered":28000000000,"total":null,"source":"https://kiri.or.kr/PDF/weeklytrend/20240930/trend20240930_14.pdf","note":"병원급, 594개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2023-09","label":"산부인과","insurer":null,"copay":null,"noncovered":23800000000,"total":null,"source":"https://kiri.or.kr/PDF/weeklytrend/20240930/trend20240930_14.pdf","note":"병원급, 594개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2023-09","label":"소아청소년과","insurer":null,"copay":null,"noncovered":22800000000,"total":null,"source":"https://kiri.or.kr/PDF/weeklytrend/20240930/trend20240930_14.pdf","note":"병원급, 594개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2023-09","label":"재활의학과","insurer":null,"copay":null,"noncovered":19700000000,"total":null,"source":"https://kiri.or.kr/PDF/weeklytrend/20240930/trend20240930_14.pdf","note":"병원급, 594개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2023-09","label":"비뇨의학과","insurer":null,"copay":null,"noncovered":12300000000,"total":null,"source":"https://kiri.or.kr/PDF/weeklytrend/20240930/trend20240930_14.pdf","note":"병원급, 594개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2023-09","label":"가정의학과","insurer":null,"copay":null,"noncovered":11100000000,"total":null,"source":"https://kiri.or.kr/PDF/weeklytrend/20240930/trend20240930_14.pdf","note":"병원급, 594개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2023-09","label":"치과보철과","insurer":null,"copay":null,"noncovered":10300000000,"total":null,"source":"https://kiri.or.kr/PDF/weeklytrend/20240930/trend20240930_14.pdf","note":"병원급, 594개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2023-09","label":"그 외 진료과목","insurer":null,"copay":null,"noncovered":77700000000,"total":null,"source":"https://kiri.or.kr/PDF/weeklytrend/20240930/trend20240930_14.pdf","note":"병원급, 594개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2024-03","label":"치과보철과","insurer":null,"copay":null,"noncovered":307000000000,"total":null,"source":"https://kiri.or.kr/PDF/weeklytrend/20250120/trend20250120_8.pdf","note":"전체 의료기관, 1,068개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2024-03","label":"정형외과","insurer":null,"copay":null,"noncovered":252300000000,"total":null,"source":"https://kiri.or.kr/PDF/weeklytrend/20250120/trend20250120_8.pdf","note":"전체 의료기관, 1,068개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2024-03","label":"구강악안면외과","insurer":null,"copay":null,"noncovered":215700000000,"total":null,"source":"https://kiri.or.kr/PDF/weeklytrend/20250120/trend20250120_8.pdf","note":"전체 의료기관, 1,068개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2024-03","label":"치과보존과","insurer":null,"copay":null,"noncovered":118400000000,"total":null,"source":"https://kiri.or.kr/PDF/weeklytrend/20250120/trend20250120_8.pdf","note":"전체 의료기관, 1,068개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2024-03","label":"내과","insurer":null,"copay":null,"noncovered":111900000000,"total":null,"source":"https://kiri.or.kr/PDF/weeklytrend/20250120/trend20250120_8.pdf","note":"전체 의료기관, 1,068개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2024-03","label":"신경외과","insurer":null,"copay":null,"noncovered":102000000000,"total":null,"source":"https://kiri.or.kr/PDF/weeklytrend/20250120/trend20250120_8.pdf","note":"전체 의료기관, 1,068개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2024-03","label":"한방내과","insurer":null,"copay":null,"noncovered":97100000000,"total":null,"source":"https://kiri.or.kr/PDF/weeklytrend/20250120/trend20250120_8.pdf","note":"전체 의료기관, 1,068개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2024-03","label":"통합치의학과","insurer":null,"copay":null,"noncovered":72800000000,"total":null,"source":"https://kiri.or.kr/PDF/weeklytrend/20250120/trend20250120_8.pdf","note":"전체 의료기관, 1,068개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2024-03","label":"치과교정과","insurer":null,"copay":null,"noncovered":71900000000,"total":null,"source":"https://kiri.or.kr/PDF/weeklytrend/20250120/trend20250120_8.pdf","note":"전체 의료기관, 1,068개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2024-03","label":"일반외과","insurer":null,"copay":null,"noncovered":60500000000,"total":null,"source":"https://kiri.or.kr/PDF/weeklytrend/20250120/trend20250120_8.pdf","note":"전체 의료기관, 1,068개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2024-03","label":"그 외 진료과목","insurer":null,"copay":null,"noncovered":477400000000,"total":null,"source":"https://kiri.or.kr/PDF/weeklytrend/20250120/trend20250120_8.pdf","note":"전체 의료기관, 1,068개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2024-09","label":"정형외과","insurer":null,"copay":null,"noncovered":153400000000,"total":null,"source":"https://eiec.kdi.re.kr/policy/materialView.do?num=270622","note":"병원급, 1,068개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2024-09","label":"신경외과","insurer":null,"copay":null,"noncovered":81600000000,"total":null,"source":"https://eiec.kdi.re.kr/policy/materialView.do?num=270622","note":"병원급, 1,068개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2024-09","label":"내과","insurer":null,"copay":null,"noncovered":59200000000,"total":null,"source":"https://eiec.kdi.re.kr/policy/materialView.do?num=270622","note":"병원급, 1,068개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2024-09","label":"일반외과","insurer":null,"copay":null,"noncovered":38500000000,"total":null,"source":"https://eiec.kdi.re.kr/policy/materialView.do?num=270622","note":"병원급, 1,068개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2024-09","label":"산부인과","insurer":null,"copay":null,"noncovered":29800000000,"total":null,"source":"https://eiec.kdi.re.kr/policy/materialView.do?num=270622","note":"병원급, 1,068개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2024-09","label":"소아청소년과","insurer":null,"copay":null,"noncovered":27900000000,"total":null,"source":"https://eiec.kdi.re.kr/policy/materialView.do?num=270622","note":"병원급, 1,068개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2024-09","label":"가정의학과","insurer":null,"copay":null,"noncovered":23500000000,"total":null,"source":"https://eiec.kdi.re.kr/policy/materialView.do?num=270622","note":"병원급, 1,068개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2024-09","label":"재활의학과","insurer":null,"copay":null,"noncovered":21800000000,"total":null,"source":"https://eiec.kdi.re.kr/policy/materialView.do?num=270622","note":"병원급, 1,068개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2024-09","label":"구강악안면외과","insurer":null,"copay":null,"noncovered":19400000000,"total":null,"source":"https://eiec.kdi.re.kr/policy/materialView.do?num=270622","note":"병원급, 1,068개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2024-09","label":"치과보철과","insurer":null,"copay":null,"noncovered":17900000000,"total":null,"source":"https://eiec.kdi.re.kr/policy/materialView.do?num=270622","note":"병원급, 1,068개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2024-09","label":"그 외 진료과목","insurer":null,"copay":null,"noncovered":102900000000,"total":null,"source":"https://eiec.kdi.re.kr/policy/materialView.do?num=270622","note":"병원급, 1,068개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2025-03","label":"치과보철과","insurer":null,"copay":null,"noncovered":333400000000,"total":null,"source":"https://www.nhis.or.kr/nbinfo/wbhfaa06200m39.do?articleNo=11008662&mode=view","note":"전체 의료기관, 1,251개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2025-03","label":"정형외과","insurer":null,"copay":null,"noncovered":298400000000,"total":null,"source":"https://www.nhis.or.kr/nbinfo/wbhfaa06200m39.do?articleNo=11008662&mode=view","note":"전체 의료기관, 1,251개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2025-03","label":"구강악안면외과","insurer":null,"copay":null,"noncovered":224500000000,"total":null,"source":"https://www.nhis.or.kr/nbinfo/wbhfaa06200m39.do?articleNo=11008662&mode=view","note":"전체 의료기관, 1,251개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2025-03","label":"내과","insurer":null,"copay":null,"noncovered":135000000000,"total":null,"source":"https://www.nhis.or.kr/nbinfo/wbhfaa06200m39.do?articleNo=11008662&mode=view","note":"전체 의료기관, 1,251개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2025-03","label":"치과보존과","insurer":null,"copay":null,"noncovered":125900000000,"total":null,"source":"https://www.nhis.or.kr/nbinfo/wbhfaa06200m39.do?articleNo=11008662&mode=view","note":"전체 의료기관, 1,251개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2025-03","label":"신경외과","insurer":null,"copay":null,"noncovered":117000000000,"total":null,"source":"https://www.nhis.or.kr/nbinfo/wbhfaa06200m39.do?articleNo=11008662&mode=view","note":"전체 의료기관, 1,251개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2025-03","label":"한방내과","insurer":null,"copay":null,"noncovered":101300000000,"total":null,"source":"https://www.nhis.or.kr/nbinfo/wbhfaa06200m39.do?articleNo=11008662&mode=view","note":"전체 의료기관, 1,251개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2025-03","label":"치과교정과","insurer":null,"copay":null,"noncovered":79000000000,"total":null,"source":"https://www.nhis.or.kr/nbinfo/wbhfaa06200m39.do?articleNo=11008662&mode=view","note":"전체 의료기관, 1,251개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2025-03","label":"일반외과","insurer":null,"copay":null,"noncovered":71400000000,"total":null,"source":"https://www.nhis.or.kr/nbinfo/wbhfaa06200m39.do?articleNo=11008662&mode=view","note":"전체 의료기관, 1,251개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2025-03","label":"안과","insurer":null,"copay":null,"noncovered":69800000000,"total":null,"source":"https://www.nhis.or.kr/nbinfo/wbhfaa06200m39.do?articleNo=11008662&mode=view","note":"전체 의료기관, 1,251개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2025-03","label":"그 외 진료과목","insurer":null,"copay":null,"noncovered":546300000000,"total":null,"source":"https://www.nhis.or.kr/nbinfo/wbhfaa06200m39.do?articleNo=11008662&mode=view","note":"전체 의료기관, 1,251개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2025-09","label":"정형외과","insurer":null,"copay":null,"noncovered":202400000000,"total":null,"source":"https://www.korea.kr/briefing/pressReleaseView.do?newsId=156780838","note":"병원급, 1,251개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2025-09","label":"신경외과","insurer":null,"copay":null,"noncovered":100500000000,"total":null,"source":"https://www.korea.kr/briefing/pressReleaseView.do?newsId=156780838","note":"병원급, 1,251개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2025-09","label":"내과","insurer":null,"copay":null,"noncovered":81600000000,"total":null,"source":"https://www.korea.kr/briefing/pressReleaseView.do?newsId=156780838","note":"병원급, 1,251개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2025-09","label":"일반외과","insurer":null,"copay":null,"noncovered":55600000000,"total":null,"source":"https://www.korea.kr/briefing/pressReleaseView.do?newsId=156780838","note":"병원급, 1,251개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2025-09","label":"산부인과","insurer":null,"copay":null,"noncovered":37200000000,"total":null,"source":"https://www.korea.kr/briefing/pressReleaseView.do?newsId=156780838","note":"병원급, 1,251개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2025-09","label":"가정의학과","insurer":null,"copay":null,"noncovered":31100000000,"total":null,"source":"https://www.korea.kr/briefing/pressReleaseView.do?newsId=156780838","note":"병원급, 1,251개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2025-09","label":"재활의학과","insurer":null,"copay":null,"noncovered":28400000000,"total":null,"source":"https://www.korea.kr/briefing/pressReleaseView.do?newsId=156780838","note":"병원급, 1,251개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2025-09","label":"치과보철과","insurer":null,"copay":null,"noncovered":24400000000,"total":null,"source":"https://www.korea.kr/briefing/pressReleaseView.do?newsId=156780838","note":"병원급, 1,251개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2025-09","label":"구강악안면외과","insurer":null,"copay":null,"noncovered":24200000000,"total":null,"source":"https://www.korea.kr/briefing/pressReleaseView.do?newsId=156780838","note":"병원급, 1,251개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."},{"period":"2025-09","label":"소아청소년과","insurer":null,"copay":null,"noncovered":22400000000,"total":null,"source":"https://www.korea.kr/briefing/pressReleaseView.do?newsId=156780838","note":"병원급, 1,251개 보고항목의 1개월 금액. 원문 억 원 단위 반올림."}],"region_noncovered":[],"department_clinic_history":[{"period":"2013","label":"내과","insurer":null,"copay":null,"noncovered":null,"total":1836600000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2013","label":"정신건강의학과","insurer":null,"copay":null,"noncovered":null,"total":301400000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2013","label":"외과","insurer":null,"copay":null,"noncovered":null,"total":444500000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2013","label":"정형외과","insurer":null,"copay":null,"noncovered":null,"total":1322500000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2013","label":"마취통증의학과","insurer":null,"copay":null,"noncovered":null,"total":385600000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2013","label":"산부인과","insurer":null,"copay":null,"noncovered":null,"total":520000000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2013","label":"소아청소년과","insurer":null,"copay":null,"noncovered":null,"total":706700000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2013","label":"안과","insurer":null,"copay":null,"noncovered":null,"total":865400000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2013","label":"이비인후과","insurer":null,"copay":null,"noncovered":null,"total":912300000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2013","label":"피부과","insurer":null,"copay":null,"noncovered":null,"total":279400000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2013","label":"비뇨의학과","insurer":null,"copay":null,"noncovered":null,"total":266000000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2013","label":"일반의","insurer":null,"copay":null,"noncovered":null,"total":2107600000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2013","label":"기타","insurer":null,"copay":null,"noncovered":null,"total":726200000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2022","label":"내과","insurer":null,"copay":null,"noncovered":null,"total":4308300000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2022","label":"정신건강의학과","insurer":null,"copay":null,"noncovered":null,"total":991000000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2022","label":"외과","insurer":null,"copay":null,"noncovered":null,"total":766800000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2022","label":"정형외과","insurer":null,"copay":null,"noncovered":null,"total":2475300000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2022","label":"마취통증의학과","insurer":null,"copay":null,"noncovered":null,"total":1015400000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2022","label":"산부인과","insurer":null,"copay":null,"noncovered":null,"total":1213300000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2022","label":"소아청소년과","insurer":null,"copay":null,"noncovered":null,"total":1080700000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2022","label":"안과","insurer":null,"copay":null,"noncovered":null,"total":2295100000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2022","label":"이비인후과","insurer":null,"copay":null,"noncovered":null,"total":2058300000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2022","label":"피부과","insurer":null,"copay":null,"noncovered":null,"total":553800000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2022","label":"비뇨의학과","insurer":null,"copay":null,"noncovered":null,"total":651100000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2022","label":"일반의","insurer":null,"copay":null,"noncovered":null,"total":4067700000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2022","label":"기타","insurer":null,"copay":null,"noncovered":null,"total":1643000000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2023","label":"내과","insurer":null,"copay":null,"noncovered":null,"total":4625100000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2023","label":"정신건강의학과","insurer":null,"copay":null,"noncovered":null,"total":1146500000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2023","label":"외과","insurer":null,"copay":null,"noncovered":null,"total":812800000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2023","label":"정형외과","insurer":null,"copay":null,"noncovered":null,"total":2845800000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2023","label":"마취통증의학과","insurer":null,"copay":null,"noncovered":null,"total":1115300000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2023","label":"산부인과","insurer":null,"copay":null,"noncovered":null,"total":1235600000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2023","label":"소아청소년과","insurer":null,"copay":null,"noncovered":null,"total":1098100000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2023","label":"안과","insurer":null,"copay":null,"noncovered":null,"total":2335100000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2023","label":"이비인후과","insurer":null,"copay":null,"noncovered":null,"total":2185300000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2023","label":"피부과","insurer":null,"copay":null,"noncovered":null,"total":591600000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2023","label":"비뇨의학과","insurer":null,"copay":null,"noncovered":null,"total":705100000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2023","label":"일반의","insurer":null,"copay":null,"noncovered":null,"total":4159300000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."},{"period":"2023","label":"기타","insurer":null,"copay":null,"noncovered":null,"total":1794000000000,"source":"https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73","note":"전국 의원급 표시과목, 심사일 기준 급여 진료비. 원문 억 원 단위."}],"department_region_preview":[{"period":"2025","label":"일반의","insurer":882318839380,"copay":302422278100,"noncovered":null,"total":1184741117480,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"서울"},{"period":"2025","label":"내과","insurer":820540005340,"copay":247028626680,"noncovered":null,"total":1067568632020,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"서울"},{"period":"2025","label":"신경과","insurer":33516793550,"copay":12945984220,"noncovered":null,"total":46462777770,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"서울"},{"period":"2025","label":"정신건강의학과","insurer":377769136680,"copay":110275306440,"noncovered":null,"total":488044443120,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"서울"},{"period":"2025","label":"외과","insurer":146521039760,"copay":50484877730,"noncovered":null,"total":197005917490,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"서울"},{"period":"2025","label":"정형외과","insurer":614405125280,"copay":244830873880,"noncovered":null,"total":859235999160,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"서울"},{"period":"2025","label":"신경외과","insurer":87621182450,"copay":34361027110,"noncovered":null,"total":121982209560,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"서울"},{"period":"2025","label":"심장혈관흉부외과","insurer":4839683210,"copay":1084519320,"noncovered":null,"total":5924202530,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"서울"},{"period":"2025","label":"성형외과","insurer":16720032660,"copay":6071780620,"noncovered":null,"total":22791813280,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"서울"},{"period":"2025","label":"마취통증의학과","insurer":204795965610,"copay":82642672120,"noncovered":null,"total":287438637730,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"서울"},{"period":"2025","label":"산부인과","insurer":285165167100,"copay":91029424360,"noncovered":null,"total":376194591460,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"서울"},{"period":"2025","label":"소아청소년과","insurer":120211309110,"copay":34886828860,"noncovered":null,"total":155098137970,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"서울"},{"period":"2025","label":"안과","insurer":481658173790,"copay":170069123190,"noncovered":null,"total":651727296980,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"서울"},{"period":"2025","label":"이비인후과","insurer":366815448520,"copay":142231339620,"noncovered":null,"total":509046788140,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"서울"},{"period":"2025","label":"피부과","insurer":122131408440,"copay":47781861600,"noncovered":null,"total":169913270040,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"서울"},{"period":"2025","label":"비뇨의학과","insurer":172356556970,"copay":64052852320,"noncovered":null,"total":236409409290,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"서울"},{"period":"2025","label":"진단방사선과,영상의학과","insurer":30268945810,"copay":11203974610,"noncovered":null,"total":41472920420,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"서울"},{"period":"2025","label":"진단검사의학과","insurer":236996260,"copay":62245500,"noncovered":null,"total":299241760,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"서울"},{"period":"2025","label":"재활의학과","insurer":163693959780,"copay":57514296170,"noncovered":null,"total":221208255950,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"서울"},{"period":"2025","label":"가정의학과","insurer":47218506700,"copay":15360021160,"noncovered":null,"total":62578527860,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"서울"},{"period":"2025","label":"치과","insurer":995847511170,"copay":411314500440,"noncovered":null,"total":1407162011610,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"서울"},{"period":"2025","label":"한방","insurer":574933459080,"copay":201374457860,"noncovered":null,"total":776307916940,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"서울"},{"period":"2025","label":"일반의","insurer":217618736500,"copay":68503379970,"noncovered":null,"total":286122116470,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"부산"},{"period":"2025","label":"내과","insurer":271723527730,"copay":86097089110,"noncovered":null,"total":357820616840,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"부산"},{"period":"2025","label":"신경과","insurer":17171412370,"copay":6185334230,"noncovered":null,"total":23356746600,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"부산"},{"period":"2025","label":"정신건강의학과","insurer":99923292710,"copay":29116424570,"noncovered":null,"total":129039717280,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"부산"},{"period":"2025","label":"외과","insurer":42341994670,"copay":11847755560,"noncovered":null,"total":54189750230,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"부산"},{"period":"2025","label":"정형외과","insurer":140010586940,"copay":55444052450,"noncovered":null,"total":195454639390,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"부산"},{"period":"2025","label":"신경외과","insurer":23385054100,"copay":8789247820,"noncovered":null,"total":32174301920,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"부산"},{"period":"2025","label":"심장혈관흉부외과","insurer":9047696460,"copay":1384447240,"noncovered":null,"total":10432143700,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"부산"},{"period":"2025","label":"성형외과","insurer":7483723740,"copay":2674072450,"noncovered":null,"total":10157796190,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"부산"},{"period":"2025","label":"마취통증의학과","insurer":81797959320,"copay":33169242140,"noncovered":null,"total":114967201460,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"부산"},{"period":"2025","label":"산부인과","insurer":38150286330,"copay":13075562480,"noncovered":null,"total":51225848810,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"부산"},{"period":"2025","label":"소아청소년과","insurer":43625936010,"copay":12445842100,"noncovered":null,"total":56071778110,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"부산"},{"period":"2025","label":"안과","insurer":163188763350,"copay":55638191330,"noncovered":null,"total":218826954680,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"부산"},{"period":"2025","label":"이비인후과","insurer":102871197310,"copay":38819946300,"noncovered":null,"total":141691143610,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"부산"},{"period":"2025","label":"피부과","insurer":37166530630,"copay":13894026920,"noncovered":null,"total":51060557550,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"부산"},{"period":"2025","label":"비뇨의학과","insurer":36543284510,"copay":13302303900,"noncovered":null,"total":49845588410,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"부산"},{"period":"2025","label":"진단방사선과,영상의학과","insurer":4054369120,"copay":1587996320,"noncovered":null,"total":5642365440,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"부산"},{"period":"2025","label":"재활의학과","insurer":20555133150,"copay":8201275310,"noncovered":null,"total":28756408460,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"부산"},{"period":"2025","label":"핵의학과","insurer":47798180,"copay":5853160,"noncovered":null,"total":53651340,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"부산"},{"period":"2025","label":"가정의학과","insurer":9168119880,"copay":2768812980,"noncovered":null,"total":11936932860,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"부산"},{"period":"2025","label":"치과","insurer":300869546300,"copay":122709106370,"noncovered":null,"total":423578652670,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"부산"},{"period":"2025","label":"한방","insurer":200167225590,"copay":61023199050,"noncovered":null,"total":261190424640,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"부산"},{"period":"2025","label":"일반의","insurer":181232618950,"copay":62521475260,"noncovered":null,"total":243754094210,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"인천"},{"period":"2025","label":"내과","insurer":239090168890,"copay":75799160960,"noncovered":null,"total":314889329850,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"인천"},{"period":"2025","label":"신경과","insurer":5310528800,"copay":1794725420,"noncovered":null,"total":7105254220,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"인천"},{"period":"2025","label":"정신건강의학과","insurer":48666943800,"copay":14818346010,"noncovered":null,"total":63485289810,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"인천"},{"period":"2025","label":"외과","insurer":40396228200,"copay":13009770590,"noncovered":null,"total":53405998790,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"인천"},{"period":"2025","label":"정형외과","insurer":181171856840,"copay":72762382750,"noncovered":null,"total":253934239590,"source":"https://www.data.go.kr/data/15055562/fileData.do","note":"의원급 표시과목, 공식 미리보기 일부 행. 선별급여 포함.","region":"인천"}],"regions_nhis":[{"period":"2024","label":"서울","insurer":15274517518000,"copay":5094286975000,"noncovered":null,"total":null,"source":"https://www.data.go.kr/data/3034274/fileData.do","note":"국민건강보험공단 시도별 진료실적 · 건강보험만 · 급여비 및 급여 진료비 차액으로 본인부담 산출"},{"period":"2024","label":"부산","insurer":6240591124000,"copay":2032010480000,"noncovered":null,"total":null,"source":"https://www.data.go.kr/data/3034274/fileData.do","note":"국민건강보험공단 시도별 진료실적 · 건강보험만 · 급여비 및 급여 진료비 차액으로 본인부담 산출"},{"period":"2024","label":"대구","insurer":3953273454000,"copay":1292253711000,"noncovered":null,"total":null,"source":"https://www.data.go.kr/data/3034274/fileData.do","note":"국민건강보험공단 시도별 진료실적 · 건강보험만 · 급여비 및 급여 진료비 차액으로 본인부담 산출"},{"period":"2024","label":"인천","insurer":5093372919000,"copay":1651219105000,"noncovered":null,"total":null,"source":"https://www.data.go.kr/data/3034274/fileData.do","note":"국민건강보험공단 시도별 진료실적 · 건강보험만 · 급여비 및 급여 진료비 차액으로 본인부담 산출"},{"period":"2024","label":"광주","insurer":2399094775000,"copay":806312078000,"noncovered":null,"total":null,"source":"https://www.data.go.kr/data/3034274/fileData.do","note":"국민건강보험공단 시도별 진료실적 · 건강보험만 · 급여비 및 급여 진료비 차액으로 본인부담 산출"},{"period":"2024","label":"대전","insurer":2311911706000,"copay":751029602000,"noncovered":null,"total":null,"source":"https://www.data.go.kr/data/3034274/fileData.do","note":"국민건강보험공단 시도별 진료실적 · 건강보험만 · 급여비 및 급여 진료비 차액으로 본인부담 산출"},{"period":"2024","label":"울산","insurer":1810775734000,"copay":593621279000,"noncovered":null,"total":null,"source":"https://www.data.go.kr/data/3034274/fileData.do","note":"국민건강보험공단 시도별 진료실적 · 건강보험만 · 급여비 및 급여 진료비 차액으로 본인부담 산출"},{"period":"2024","label":"세종","insurer":568052588000,"copay":186096302000,"noncovered":null,"total":null,"source":"https://www.data.go.kr/data/3034274/fileData.do","note":"국민건강보험공단 시도별 진료실적 · 건강보험만 · 급여비 및 급여 진료비 차액으로 본인부담 산출"},{"period":"2024","label":"경기","insurer":21917419192000,"copay":7223167425000,"noncovered":null,"total":null,"source":"https://www.data.go.kr/data/3034274/fileData.do","note":"국민건강보험공단 시도별 진료실적 · 건강보험만 · 급여비 및 급여 진료비 차액으로 본인부담 산출"},{"period":"2024","label":"강원","insurer":2600982040000,"copay":831980284000,"noncovered":null,"total":null,"source":"https://www.data.go.kr/data/3034274/fileData.do","note":"국민건강보험공단 시도별 진료실적 · 건강보험만 · 급여비 및 급여 진료비 차액으로 본인부담 산출"},{"period":"2024","label":"충북","insurer":2734513378000,"copay":878022863000,"noncovered":null,"total":null,"source":"https://www.data.go.kr/data/3034274/fileData.do","note":"국민건강보험공단 시도별 진료실적 · 건강보험만 · 급여비 및 급여 진료비 차액으로 본인부담 산출"},{"period":"2024","label":"충남","insurer":3798398370000,"copay":1227358882000,"noncovered":null,"total":null,"source":"https://www.data.go.kr/data/3034274/fileData.do","note":"국민건강보험공단 시도별 진료실적 · 건강보험만 · 급여비 및 급여 진료비 차액으로 본인부담 산출"},{"period":"2024","label":"전북","insurer":3457223903000,"copay":1102481930000,"noncovered":null,"total":null,"source":"https://www.data.go.kr/data/3034274/fileData.do","note":"국민건강보험공단 시도별 진료실적 · 건강보험만 · 급여비 및 급여 진료비 차액으로 본인부담 산출"},{"period":"2024","label":"전남","insurer":3830509961000,"copay":1238505909000,"noncovered":null,"total":null,"source":"https://www.data.go.kr/data/3034274/fileData.do","note":"국민건강보험공단 시도별 진료실적 · 건강보험만 · 급여비 및 급여 진료비 차액으로 본인부담 산출"},{"period":"2024","label":"경북","insurer":4689938651000,"copay":1512845642000,"noncovered":null,"total":null,"source":"https://www.data.go.kr/data/3034274/fileData.do","note":"국민건강보험공단 시도별 진료실적 · 건강보험만 · 급여비 및 급여 진료비 차액으로 본인부담 산출"},{"period":"2024","label":"경남","insurer":5846217383000,"copay":1904724327000,"noncovered":null,"total":null,"source":"https://www.data.go.kr/data/3034274/fileData.do","note":"국민건강보험공단 시도별 진료실적 · 건강보험만 · 급여비 및 급여 진료비 차액으로 본인부담 산출"},{"period":"2024","label":"제주","insurer":1050651032000,"copay":334154707000,"noncovered":null,"total":null,"source":"https://www.data.go.kr/data/3034274/fileData.do","note":"국민건강보험공단 시도별 진료실적 · 건강보험만 · 급여비 및 급여 진료비 차액으로 본인부담 산출"}]}</script>
+<script>
+"use strict";
+const definition = {
+  national: {
+    label: "전국 연간 의료비 추정",
+    title: "전국 의료비 추이",
+    context: "국민건강보험공단 건강보험환자 진료비 실태조사에 근거한 연간 추정치입니다.",
+    method: "건강보험 진료비 실태조사의 범위에서 공단부담금, 법정 본인부담금, 환자 비급여 부담금을 제시합니다. 치료 목적을 벗어난 미용·성형, 건강증진·예방 목적 지출 등은 조사 범위에서 제외됩니다. 2006–2013년 일부 값은 공개 비율로 계산했습니다. 원문 반올림으로 총액과 구성 항목의 합이 조금 다를 수 있습니다.",
+    sources: [["국민건강보험공단 비급여 이해하기", "https://www.nhis.or.kr/nbinfo/htmc_under.do"], ["2024년 건강보험환자 진료비 실태조사", "https://www.nhis.or.kr/nhis/together/wbhaea01600m01.do?mode=view&articleNo=11008085"]],
+    timeSeries: true
+  },
+  payments: {
+    label: "전국 급여 지급실적",
+    title: "전국 급여 지급실적 추이",
+    context: "국민건강보험공단이 공개하는 건강보험 요양급여비 추이입니다.",
+    method: "지급 기준 요양급여비용에서 공단부담금과 급여 환자부담금을 구분합니다. 급여 환자부담금은 요양급여비용 총액에서 공단부담금을 뺀 값입니다.",
+    sources: [["국민건강보험공단 연도별 진료실적", "https://www.nhis.or.kr/announce/wbhaec11406m01.do"]],
+    timeSeries: true
+  },
+  departments: {
+    label: "진료과목별 급여 청구",
+    title: "진료과목별 급여 진료비",
+    context: "건강보험 급여 청구에서 공단부담금과 급여 환자부담금을 확인할 수 있습니다.",
+    method: "심사 결정된 건강보험 요양급여비용입니다. 요양급여비용 총액에서 보험자부담금을 뺀 값을 급여 환자부담금으로 제시합니다. 의료기관 종별과 진료과목 분류 범위는 표의 출처 및 주석을 참고하세요.",
+    empty: "심사평가원은 진료과목별 요양급여비용 총액과 보험자부담금을 공공데이터포털에 공개합니다.",
+    sources: [["심사평가원 진료과목별 진료비 통계", "https://www.data.go.kr/data/15139382/fileData.do"], ["심사평가원 의원급 표시과목별 시도별 진료비 통계", "https://www.data.go.kr/data/15055562/fileData.do"], ["심사평가원 병원급 이상 진료과목별 시도별 진료비 통계", "https://www.data.go.kr/data/15055565/fileData.do"]]
+  },
+  regions: {
+    label: "지역별 급여 통계",
+    title: "지역별 급여 진료비",
+    context: "시도별로 공단부담금과 급여 환자부담금을 확인할 수 있습니다.",
+    method: "지역은 환자 주소지 또는 의료기관 소재지일 수 있습니다. 표에 표시된 집계 기준을 확인하세요. 두 지역 기준으로 집계한 금액은 합산하지 않습니다.",
+    empty: "국민건강보험공단은 지역별 의료이용 통계를, 심사평가원은 의료기관 소재지별 급여 진료비 통계를 공개합니다.",
+    sources: [["국민건강보험공단 지역별 의료이용통계", "https://stat.kosis.kr/nsieu/view/tree.do?hOrg=350&id=350_35003_1%2AMT_OTITLE&task=branchView"], ["심사평가원 시도별 의료기관종별 진료비 통계", "https://www.data.go.kr/data/15139381/fileData.do"]]
+  },
+  department_clinic_history: {
+    label: "전국 의원급 급여 소계",
+    title: "의원 표시과목별 급여 진료비",
+    context: "건강보험통계연보에 수록된 전국 의원급 요양급여비용입니다.",
+    method: "의원급 표시과목, 심사일 기준, 원자료 단위 억 원. 이 표에서 공단부담금과 환자부담금은 별도로 공개되지 않습니다.",
+    sources: [["건강보험통계연보 의원 표시과목별 진료비 심사실적", "https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73"]]
+  },
+  department_region_preview: {
+    label: "2025년 시도·의원 표시과목 공개 일부",
+    title: "시도별 의원급 급여 진료비",
+    context: "심평원 공개 미리보기에서 확인되는 서울·부산·인천 일부 자료입니다.",
+    method: "의료기관 표시과목과 소재지를 기준으로 집계한 급여 청구 심사결정액입니다. 필터의 항목 범위는 미리보기에 공개된 행에 한정됩니다.",
+    sources: [["심사평가원 의원급 표시과목별 시도별 진료비 통계", "https://www.data.go.kr/data/15055562/fileData.do"]]
+  },
+  regions_nhis: {
+    label: "공단 시도별 급여 실적",
+    title: "공단 시도별 급여 진료비",
+    context: "국민건강보험공단이 공표한 시도별 건강보험 진료실적입니다.",
+    method: "시도별로 공개된 진료비와 부담금입니다. 금액의 집계 기준은 아래 출처 및 행별 비고에서 확인할 수 있습니다.",
+    sources: [["국민건강보험공단 의료보장 시도별 진료실적", "https://www.data.go.kr/data/3034274/fileData.do"]]
+  },
+  department_noncovered: {
+    label: "진료과목별 비급여 보고",
+    title: "진료과목별 비급여 진료비",
+    context: "공개 보고서에서 확인되는 보고 대상 비급여의 환자부담액입니다.",
+    method: "보고 대상 월, 의료기관 종류 및 항목 범위가 지정된 집계입니다. 월별 금액은 연간 급여 청구 통계와 별도로 표시합니다. 기타 진료과목에는 보고서에서 별도 공개하지 않은 과목이 포함될 수 있습니다.",
+    empty: "진료과목별 연간 비급여 총액은 이 데이터에서 확인되지 않습니다. 공단의 비급여 보고자료에서 보고 대상 월과 과목별 공개 범위를 확인할 수 있습니다.",
+    sources: [["국민건강보험공단 비급여 보고자료", "https://www.nhis.or.kr/nbinfo/wbhfaa06200m39.do"]]
+  },
+  region_noncovered: {
+    label: "지역별 비급여 보고",
+    title: "지역별 비급여 진료비",
+    context: "공개 보고서에서 확인되는 보고 대상 비급여의 환자부담액입니다.",
+    method: "비급여 보고는 지정된 월과 보고 항목을 대상으로 합니다. 기관별 비급여 가격은 개별 항목의 가격이며 지역별 환자 부담 총액과 구분합니다.",
+    empty: "시도별 비급여 환자부담 총액은 이 데이터에서 확인되지 않습니다. 비급여 포털과 심사평가원에서 공개 항목의 지역별 가격을 조회할 수 있습니다.",
+    sources: [["국민건강보험공단 비급여 정보 포털", "https://www.nhis.or.kr/nbinfo/wbhfaa06200m34.do"], ["심사평가원 비급여 진료비용 정보", "https://www.hira.or.kr/npay/index.do"]]
+  }
+};
+const tabs = {
+  national: ["national", "payments"],
+  departments: ["departments", "department_region_preview", "department_clinic_history", "department_noncovered"],
+  regions: ["regions", "regions_nhis", "region_noncovered"]
+};
+const metrics = [
+  ["insurer", "공단부담금"],
+  ["copay", "급여 환자부담금"],
+  ["covered", "급여 소계"],
+  ["noncovered", "비급여 환자부담금"],
+  ["total", "전체 의료비"]
+];
+const components = metrics.filter(([key]) => ["insurer", "copay", "noncovered"].includes(key));
+const element = id => document.getElementById(id);
+const tabButtons = Array.from(document.querySelectorAll("[role=tab]"));
+const byName = new Intl.Collator("ko-KR", {numeric: true});
+const fmt = new Intl.NumberFormat("ko-KR", {maximumFractionDigits: 2});
+const integer = new Intl.NumberFormat("ko-KR", {maximumFractionDigits: 0});
+const unique = values => Array.from(new Set(values.filter(Boolean)));
+const isMoney = value => typeof value === "number" && Number.isFinite(value);
+const periodLabel = value => {
+  const month = /^(\d{4})-(\d{2})$/.exec(value);
+  if (month) return month[1] + "년 " + Number(month[2]) + "월";
+  return /^\d{4}$/.test(value) ? value + "년" : value;
+};
+let dataset = {};
+try {
+  dataset = JSON.parse(element("expense-data").textContent);
+} catch {
+  element("empty-heading").textContent = "통계 파일을 읽을 수 없습니다.";
+}
+let tab = "national";
+let visible = [];
+let shownMetrics = [];
+function node(tag, value, className) {
+  const result = document.createElement(tag);
+  if (value !== undefined) result.textContent = value;
+  if (className) result.className = className;
+  return result;
+}
+function rowsFor(key) {
+  const isSurvey = key === "national";
+  const isReport = key.endsWith("_noncovered");
+  const rows = Array.isArray(dataset[key]) ? dataset[key] : [];
+  return rows.map(row => {
+    let covered = row.covered;
+    if (!isMoney(covered) && isMoney(row.insurer) && isMoney(row.copay)) {
+      covered = row.insurer + row.copay;
+    }
+    if (!isMoney(covered) && !isSurvey && !isReport) covered = row.total;
+    const noncovered = isReport && !isMoney(row.noncovered) ? row.total : row.noncovered;
+    let total = isSurvey ? row.total : null;
+    if (isSurvey && !isMoney(total) && isMoney(covered) && isMoney(noncovered)) {
+      total = covered + noncovered;
+    }
+    return {
+      ...row,
+      period: String(row.period ?? ""),
+      label: String(row.label ?? ""),
+      covered,
+      noncovered,
+      total
+    };
+  });
+}
+function compact(value) {
+  if (!isMoney(value)) return "—";
+  if (Math.abs(value) >= 1e12) return fmt.format(value / 1e12) + "조원";
+  if (Math.abs(value) >= 1e8) return fmt.format(value / 1e8) + "억원";
+  if (Math.abs(value) >= 1e6) return fmt.format(value / 1e6) + "백만원";
+  return integer.format(value) + "원";
+}
+function fillOptions(select, items, selected) {
+  const options = items.map(([value, label]) => new Option(label, value));
+  select.replaceChildren(...options);
+  if (options.some(option => option.value === selected)) select.value = selected;
+}
+function changeTab(key, focus = false) {
+  tab = key;
+  for (const button of tabButtons) {
+    const active = button.dataset.tab === key;
+    button.setAttribute("aria-selected", String(active));
+    button.tabIndex = active ? 0 : -1;
+    if (active) {
+      element("statistics").setAttribute("aria-labelledby", button.id);
+      if (focus) button.focus();
+    }
+  }
+  const firstAvailable = tabs[key].find(series => rowsFor(series).length > 0);
+  fillOptions(element("series"), tabs[key].map(series => [series, definition[series].label]), firstAvailable);
+  updateFilters(true);
+}
+function updateFilters(reset = false) {
+  const key = element("series").value;
+  const info = definition[key];
+  const rows = rowsFor(key);
+  const periods = unique(rows.map(row => row.period)).sort(byName.compare).reverse();
+  const period = element("period");
+  const scope = element("region");
+  const item = element("item");
+  if (reset) {
+    const periodOptions = info.timeSeries ? [["", "전체 기간"]] : [];
+    periodOptions.push(...periods.map(value => [value, periodLabel(value)]));
+    fillOptions(period, periodOptions);
+    scope.replaceChildren();
+    item.replaceChildren();
+  }
+  element("period-filter").hidden = periods.length === 0;
+  const periodRows = rows.filter(row => !period.value || row.period === period.value);
+  const regions = unique(periodRows.map(row => row.region)).sort(byName.compare);
+  const explicitTotals = periodRows.some(row => !row.region || ["전국","합계","전체"].includes(row.region));
+  const regionalChoices = regions.filter(region => !["전국","합계","전체"].includes(region));
+  const scopeOptions = explicitTotals ? [["", "전국 집계"]] : [];
+  scopeOptions.push(...regionalChoices.map(value => [value, value]));
+  fillOptions(scope, scopeOptions, scope.value);
+  element("region-filter").hidden = regionalChoices.length === 0;
+  const scopeRows = regionalChoices.length ? periodRows.filter(row =>
+    scope.value ? row.region === scope.value : !row.region || ["전국","합계","전체"].includes(row.region)
+  ) : periodRows;
+  const labels = unique(scopeRows.map(row => row.label)).sort(byName.compare);
+  fillOptions(item, [["", "전체 항목"], ...labels.map(value => [value, value])], item.value);
+  element("item-label").textContent = tab === "regions" ? "지역 선택" : "과목 선택";
+  element("item-filter").hidden = info.timeSeries || labels.length < 2;
+  const selected = scopeRows.filter(row => !item.value || row.label === item.value);
+  render(key, info, selected);
+}
+function sortingValue(row) {
+  if (isMoney(row.total)) return row.total;
+  if (isMoney(row.covered)) return row.covered;
+  return components.reduce((sum, [key]) => sum + (isMoney(row[key]) ? row[key] : 0), 0);
+}
+function render(key, info, rows) {
+  const timeSeries = info.timeSeries;
+  visible = rows.slice().sort(timeSeries
+    ? (a, b) => byName.compare(b.period, a.period)
+    : (a, b) => sortingValue(b) - sortingValue(a) || byName.compare(a.label, b.label));
+  const categoryMetrics = key === "national" ? metrics
+    : key.endsWith("_noncovered") ? metrics.filter(([name]) => name === "noncovered")
+    : metrics.filter(([name]) => ["insurer", "copay", "covered"].includes(name));
+  shownMetrics = categoryMetrics;
+  element("title").textContent = info.title;
+  element("context").textContent = info.context;
+  element("method").textContent = info.method;
+  const hasData = visible.some(row => shownMetrics.some(([name]) => isMoney(row[name])));
+  element("empty").hidden = hasData;
+  element("empty-context").textContent = info.empty || "출처와 집계 기준에서 공개 자료를 확인할 수 있습니다.";
+  element("visualization").hidden = !hasData;
+  element("table-section").hidden = !hasData;
+  element("download").disabled = !hasData;
+  element("kpis").hidden = !hasData;
+  renderSources(info, visible);
+  if (!hasData) return;
+  renderKpis(visible[0], timeSeries, shownMetrics);
+  renderChart(visible, timeSeries);
+  renderTable(visible, timeSeries);
+}
+function renderSources(info, rows) {
+  const standard = new Map(info.sources.map(([name, url]) => [url, name]));
+  for (const url of unique(rows.map(row => row.source))) {
+    if (!standard.has(url) && /^https?:\/\//.test(url)) {
+      const first = rows.find(row => row.source === url && row.source_label);
+      standard.set(url, first ? first.source_label : "집계 원문 · " + new URL(url).hostname);
+    }
+  }
+  element("links").replaceChildren(...Array.from(standard, ([url, label]) => {
+    const item = node("li");
+    const link = node("a", label);
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    item.append(link);
+    return item;
+  }));
+  const notes = unique(rows.map(row => row.note));
+  element("notes").replaceChildren(...notes.map(note => node("li", note)));
+  element("notes").hidden = notes.length === 0;
+}
+function renderKpis(row, timeSeries, activeMetrics) {
+  const basis = timeSeries ? periodLabel(row.period) : row.label + " · " + periodLabel(row.period);
+  element("kpis").replaceChildren(...activeMetrics.map(([key, label]) => {
+    const kpi = node("div", undefined, "kpi " + key);
+    kpi.append(node("p", label), node("strong", compact(row[key])), node("small", basis));
+    return kpi;
+  }));
+}
+function renderChart(rows, timeSeries) {
+  const graphRows = timeSeries ? rows.slice().reverse() : rows.slice(0, 12);
+  const detailedParts = components.filter(([key]) => graphRows.some(row => isMoney(row[key])));
+  const breakdown = row => {
+    const available = detailedParts.filter(([key]) => isMoney(row[key]));
+    if (available.length) return available;
+    return metrics.filter(([key]) => key === (isMoney(row.covered) ? "covered" : "total") && isMoney(row[key]));
+  };
+  const chartRows = graphRows.map(row => {
+    const parts = breakdown(row);
+    const amount = parts.length ? parts.reduce((sum, [key]) => sum + row[key], 0) : null;
+    return {row, parts, amount};
+  });
+  const present = new Set(chartRows.flatMap(({parts}) => parts.map(([key]) => key)));
+  const max = Math.max(1, ...chartRows.map(({amount}) => amount ?? 0));
+  element("chart-title").textContent = timeSeries ? "기간별 의료비 구성" : "항목별 의료비 구성";
+  element("chart-note").textContent = !timeSeries && rows.length > graphRows.length
+    ? "금액 상위 " + graphRows.length + "개를 표시합니다. 전체 항목은 아래 표에서 확인할 수 있습니다."
+    : "막대 길이는 표시한 부담금의 합을 나타냅니다.";
+  element("legend").replaceChildren(...metrics.filter(([key]) => present.has(key)).map(([key, label]) => {
+    const entry = node("span", undefined, "legend-item");
+    entry.append(node("span", undefined, "swatch " + key), node("span", label));
+    return entry;
+  }));
+  element("chart").replaceChildren(...chartRows.map(({row, parts, amount}) => {
+    const line = node("div", undefined, "chart-row");
+    const track = node("div", undefined, "track");
+    for (const [key, label] of parts) {
+      const bar = node("span", undefined, "bar " + key);
+      bar.style.width = 100 * Math.max(0, row[key]) / max + "%";
+      bar.title = label + " " + compact(row[key]);
+      track.append(bar);
+    }
+    line.append(node("span", timeSeries ? periodLabel(row.period) : row.label, "chart-label"),
+      track, node("span", compact(amount), "chart-amount"));
+    return line;
+  }));
+}
+function renderTable(rows, timeSeries) {
+  const unit = element("unit");
+  const divisor = Number(unit.value);
+  const info = unit.options[unit.selectedIndex].text;
+  element("table-status").textContent = integer.format(rows.length) + "행";
+  element("table-unit").textContent = "단위 " + info + " · — 공개 집계값 없음. CSV의 금액 단위는 원입니다.";
+  const headings = timeSeries ? ["기준 기간"] : [tab === "regions" ? "지역" : "진료과목", "기준 기간"];
+  const head = node("thead");
+  const heading = node("tr");
+  for (const [index, label] of [...headings, ...shownMetrics.map(([, label]) => label)].entries()) {
+    const cell = node("th", label, index < headings.length ? "text-cell" : undefined);
+    cell.scope = "col";
+    heading.append(cell);
+  }
+  head.append(heading);
+  const body = node("tbody");
+  for (const row of rows) {
+    const line = node("tr");
+    const label = node("th", timeSeries ? periodLabel(row.period) : row.label);
+    label.scope = "row";
+    line.append(label);
+    if (!timeSeries) line.append(node("td", periodLabel(row.period), "text-cell"));
+    for (const [key] of shownMetrics) {
+      const value = row[key];
+      line.append(node("td", isMoney(value) ? (divisor === 1 ? integer : fmt).format(value / divisor) : "—", isMoney(value) ? undefined : "missing"));
+    }
+    body.append(line);
+  }
+  element("table").replaceChildren(head, body);
+}
+function download() {
+  if (!visible.length) return;
+  const key = element("series").value;
+  const header = ["기준 기간", "구분", "시도", ...shownMetrics.map(([, label]) => label + "(원)"), "출처", "비고"];
+  const data = visible.map(row => [row.period, row.label, row.region, ...shownMetrics.map(([name]) => row[name]), row.source, row.note]);
+  const csvCell = value => '"' + String(value ?? "").replace(/"/g, '""') + '"';
+  const content = [header, ...data].map(row => row.map(csvCell).join(",")).join("\r\n");
+  const url = URL.createObjectURL(new Blob(["\uFEFF", content], {type: "text/csv;charset=utf-8"}));
+  const link = node("a");
+  link.href = url;
+  link.download = "medical-expenses-" + key + ".csv";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+tabButtons.forEach((button, index) => {
+  button.addEventListener("click", () => changeTab(button.dataset.tab));
+  button.addEventListener("keydown", event => {
+    const positions = {"ArrowLeft": index - 1, "ArrowRight": index + 1, "Home": 0, "End": tabButtons.length - 1};
+    if (!(event.key in positions)) return;
+    event.preventDefault();
+    const target = (positions[event.key] + tabButtons.length) % tabButtons.length;
+    changeTab(tabButtons[target].dataset.tab, true);
+  });
+});
+element("series").addEventListener("change", () => updateFilters(true));
+for (const id of ["period", "region", "item", "unit"]) element(id).addEventListener("change", () => updateFilters());
+element("download").addEventListener("click", download);
+changeTab(tabs[location.hash.slice(1)] ? location.hash.slice(1) : "national");
+</script>
+</body>
+</html>

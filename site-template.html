@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="국민건강보험 진료비의 공단부담금, 법정 본인부담금 및 비급여 부담금 통계">
+<title>국민건강보험 의료비 통계</title>
+<style>
+:root {
+  color-scheme: light;
+  --paper: #fff;
+  --background: #f4f7f6;
+  --ink: #142b2c;
+  --muted: #496261;
+  --line: #d8e4e2;
+  --accent: #0b514b;
+  --insurer: #17645f;
+  --copay: #148783;
+  --noncovered: #cc7947;
+  --radius: 14px;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--background); color: var(--ink); font: 15px/1.6 system-ui, "Malgun Gothic", sans-serif; word-break: keep-all; }
+button, select { font: inherit; }
+button, select, a { -webkit-tap-highlight-color: transparent; }
+a { color: var(--accent); text-underline-offset: 3px; }
+button:focus-visible, select:focus-visible, a:focus-visible, .scroller:focus-visible { outline: 3px solid #a94b20; outline-offset: 3px; }
+.wrap { width: min(1120px, 100% - 2.5rem); margin-inline: auto; }
+.hero { background: #103737; color: #f4fffc; padding: clamp(2.1rem, 6vw, 4.3rem) 0 clamp(2rem, 5vw, 3.6rem); border-bottom: 5px solid #348981; }
+.hero .kicker { font-size: .82rem; font-weight: 750; letter-spacing: .08em; color: #bfe2d9; margin: 0 0 .4rem; }
+h1 { margin: 0; font-size: clamp(1.9rem, 4.4vw, 3.7rem); line-height: 1.23; letter-spacing: -.055em; }
+.hero .sub { margin: .8rem 0 0; color: #d7ebe7; font-size: clamp(.9rem, 2.5vw, 1.06rem); }
+main { padding: 1.55rem 0 3rem; }
+.tabbar { display: flex; gap: .24rem; border-bottom: 1px solid var(--line); margin-bottom: 1.25rem; overflow: auto; }
+.tabbar button { color: var(--muted); min-height: 3rem; padding: .65rem clamp(.75rem, 3vw, 1.45rem); border: 0; border-bottom: 3px solid transparent; background: transparent; cursor: pointer; white-space: nowrap; font-weight: 650; }
+.tabbar button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 800; }
+.card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: clamp(1rem, 2.8vw, 1.55rem); margin-bottom: .9rem; min-width: 0; }
+.heading { display: flex; flex-wrap: wrap; gap: .5rem 1rem; justify-content: space-between; align-items: center; }
+h2, h3, p { margin: 0; }
+h2 { font-size: clamp(1.23rem, 3vw, 1.55rem); letter-spacing: -.035em; }
+h3 { font-size: 1.075rem; letter-spacing: -.025em; }
+.context { color: var(--muted); font-size: .91rem; margin-top: .35rem; overflow-wrap: anywhere; }
+.filters { display: flex; align-items: end; gap: .75rem; flex-wrap: wrap; margin-top: 1rem; }
+.filter { display: grid; gap: .2rem; min-width: min(100%, 9rem); }
+.filter span { font-size: .83rem; font-weight: 750; }
+select { width: 100%; color: var(--ink); background: #f8fbfa; border: 1px solid #b2ccca; border-radius: 7px; padding: .45rem .65rem; min-height: 2.55rem; }
+.download { margin-left: auto; color: var(--accent); background: #eaf5f1; border: 1px solid #acd1c8; border-radius: 7px; padding: .45rem .75rem; min-height: 2.55rem; cursor: pointer; font-weight: 700; }
+.download:disabled { cursor: default; opacity: .55; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: .65rem; margin-bottom: .9rem; }
+.kpi { background: var(--paper); border: 1px solid var(--line); border-top: 3px solid var(--kpi-color, #8a9c99); border-radius: 10px; padding: .75rem 1rem; min-width: 0; }
+.kpi p { font-size: .85rem; color: var(--muted); }
+.kpi strong { display: block; font-size: clamp(1.16rem, 2.8vw, 1.6rem); letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.kpi small { color: var(--muted); font-size: .75rem; }
+.covered { --kpi-color: #486b66; }
+.insurer { --kpi-color: var(--insurer); }
+.copay { --kpi-color: var(--copay); }
+.noncovered { --kpi-color: var(--noncovered); }
+.total { --kpi-color: #526c8d; }
+.legend { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin: .8rem 0; font-size: .84rem; color: var(--muted); }
+.legend-item { display: inline-flex; align-items: center; gap: .35rem; }
+.swatch { width: .8rem; height: .8rem; border-radius: 2px; background: var(--kpi-color); }
+.chart { display: grid; gap: .66rem; }
+.chart-row { display: grid; grid-template-columns: minmax(4.8rem, 9.5rem) minmax(1rem, 1fr) minmax(5.6rem, 7.5rem); column-gap: .55rem; align-items: center; }
+.chart-label { font-size: .86rem; line-height: 1.3; overflow-wrap: anywhere; }
+.track { background: #edf3f1; height: .88rem; border-radius: 3px; overflow: hidden; display: flex; }
+.bar { flex: none; height: 100%; background: var(--kpi-color); }
+.chart-amount { font-size: .84rem; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 700; }
+.scroller { overflow-x: auto; margin-top: .7rem; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; white-space: nowrap; }
+th, td { border-bottom: 1px solid #e0eae7; padding: .53rem .75rem; text-align: right; }
+thead th { background: #eaf2f0; color: #244441; font-size: .85rem; }
+tbody tr:nth-child(even) { background: #f8fbfa; }
+th:first-child, td:first-child, .text-cell { text-align: left; }
+tr:last-child td, tr:last-child th { border-bottom: 0; }
+tbody th { font-weight: 650; }
+tbody td.missing { color: var(--muted); }
+.empty { display: grid; gap: .4rem; color: var(--muted); padding-block: 1rem; }
+.empty strong { color: var(--ink); }
+.sources ul { margin: .45rem 0 0; padding-left: 1.3rem; overflow-wrap: anywhere; }
+.sources li { margin: .2rem 0; }
+footer { border-top: 1px solid var(--line); padding: 1rem 0 2rem; font-size: .85rem; color: var(--muted); }
+@media (max-width: 600px) {
+  .wrap { width: calc(100% - 1.15rem); }
+  .chart-row { grid-template-columns: minmax(4.2rem, 28%) minmax(1rem, 1fr) minmax(4rem, 27%); column-gap: .35rem; }
+  .chart-amount { font-size: .74rem; }
+  .filter { flex: 1 1 7rem; }
+  .download { margin-left: 0; width: 100%; }
+}
+@media print {
+  .tabbar, .filters, footer { display: none; }
+  .hero { padding: .5rem 0; background: white; color: black; border-bottom: 1px solid black; }
+  .hero .kicker, .hero .sub { color: black; }
+  .card { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <p class="kicker">대한민국 건강보험 통계</p>
+    <h1>국민건강보험 의료비 통계</h1>
+    <p class="sub">공단부담금, 급여 환자부담금 및 비급여 환자부담금을 전국·진료과목·지역별로 확인합니다.</p>
+  </div>
+</header>
+<main class="wrap">
+  <nav class="tabbar" aria-label="의료비 통계 구분" role="tablist">
+    <button id="tab-national" type="button" role="tab" aria-selected="true" aria-controls="statistics" data-tab="national">전국 추이</button>
+    <button id="tab-departments" type="button" role="tab" aria-selected="false" aria-controls="statistics" data-tab="departments" tabindex="-1">진료과목별</button>
+    <button id="tab-regions" type="button" role="tab" aria-selected="false" aria-controls="statistics" data-tab="regions" tabindex="-1">지역별</button>
+  </nav>
+  <section id="statistics" role="tabpanel" aria-labelledby="tab-national">
+    <section class="card">
+      <div class="heading"><h2 id="title">전국 의료비 추이</h2></div>
+      <p id="context" class="context"></p>
+      <div class="filters">
+        <label class="filter"><span>통계 구분</span><select id="series"></select></label>
+        <label id="period-filter" class="filter"><span>기준 기간</span><select id="period"></select></label>
+        <label id="region-filter" class="filter" hidden><span>시도</span><select id="region"></select></label>
+        <label id="item-filter" class="filter" hidden><span id="item-label">항목</span><select id="item"></select></label>
+        <label class="filter"><span>표 단위</span><select id="unit"><option value="100000000">억원</option><option value="1000000">백만원</option><option value="1">원</option></select></label>
+        <button type="button" class="download" id="download">표 CSV 받기</button>
+      </div>
+    </section>
+    <div id="kpis" class="kpis"></div>
+    <section id="visualization" class="card">
+      <div class="heading"><h3 id="chart-title">의료비 구성</h3></div>
+      <p id="chart-note" class="context"></p>
+      <div id="legend" class="legend" aria-hidden="true"></div>
+      <div id="chart" class="chart" aria-hidden="true"></div>
+    </section>
+    <section id="table-section" class="card">
+      <div class="heading"><h3>상세 데이터</h3><span id="table-status" class="context" aria-live="polite"></span></div>
+      <p id="table-unit" class="context"></p>
+      <div class="scroller" tabindex="0" role="region" aria-label="의료비 상세 데이터 표"><table id="table"></table></div>
+    </section>
+    <section id="empty" class="card empty" aria-live="polite" hidden>
+      <strong id="empty-heading">이 조건으로 표시할 집계값이 없습니다.</strong>
+      <p id="empty-context"></p>
+    </section>
+    <section class="card sources">
+      <h3>출처와 집계 기준</h3>
+      <p id="method" class="context"></p>
+      <ul id="links"></ul>
+      <ul id="notes" hidden></ul>
+    </section>
+  </section>
+  <noscript><p class="card">대시보드를 보려면 브라우저에서 자바스크립트를 활성화해 주세요.</p></noscript>
+</main>
+<footer>
+  <div class="wrap"><a href="https://github.com/HSC-Class02/LJY_medical_expenses">GitHub 저장소 · 데이터 및 수집 코드</a></div>
+</footer>
+<script type="application/json" id="expense-data">__EXPENSE_DATA__</script>
+<script>
+"use strict";
+const definition = {
+  national: {
+    label: "전국 연간 의료비 추정",
+    title: "전국 의료비 추이",
+    context: "국민건강보험공단 건강보험환자 진료비 실태조사에 근거한 연간 추정치입니다.",
+    method: "건강보험 진료비 실태조사의 범위에서 공단부담금, 법정 본인부담금, 환자 비급여 부담금을 제시합니다. 치료 목적을 벗어난 미용·성형, 건강증진·예방 목적 지출 등은 조사 범위에서 제외됩니다. 2006–2013년 일부 값은 공개 비율로 계산했습니다. 원문 반올림으로 총액과 구성 항목의 합이 조금 다를 수 있습니다.",
+    sources: [["국민건강보험공단 비급여 이해하기", "https://www.nhis.or.kr/nbinfo/htmc_under.do"], ["2024년 건강보험환자 진료비 실태조사", "https://www.nhis.or.kr/nhis/together/wbhaea01600m01.do?mode=view&articleNo=11008085"]],
+    timeSeries: true
+  },
+  payments: {
+    label: "전국 급여 지급실적",
+    title: "전국 급여 지급실적 추이",
+    context: "국민건강보험공단이 공개하는 건강보험 요양급여비 추이입니다.",
+    method: "지급 기준 요양급여비용에서 공단부담금과 급여 환자부담금을 구분합니다. 급여 환자부담금은 요양급여비용 총액에서 공단부담금을 뺀 값입니다.",
+    sources: [["국민건강보험공단 연도별 진료실적", "https://www.nhis.or.kr/announce/wbhaec11406m01.do"]],
+    timeSeries: true
+  },
+  departments: {
+    label: "진료과목별 급여 청구",
+    title: "진료과목별 급여 진료비",
+    context: "건강보험 급여 청구에서 공단부담금과 급여 환자부담금을 확인할 수 있습니다.",
+    method: "심사 결정된 건강보험 요양급여비용입니다. 요양급여비용 총액에서 보험자부담금을 뺀 값을 급여 환자부담금으로 제시합니다. 의료기관 종별과 진료과목 분류 범위는 표의 출처 및 주석을 참고하세요.",
+    empty: "심사평가원은 진료과목별 요양급여비용 총액과 보험자부담금을 공공데이터포털에 공개합니다.",
+    sources: [["심사평가원 진료과목별 진료비 통계", "https://www.data.go.kr/data/15139382/fileData.do"], ["심사평가원 의원급 표시과목별 시도별 진료비 통계", "https://www.data.go.kr/data/15055562/fileData.do"], ["심사평가원 병원급 이상 진료과목별 시도별 진료비 통계", "https://www.data.go.kr/data/15055565/fileData.do"]]
+  },
+  regions: {
+    label: "지역별 급여 통계",
+    title: "지역별 급여 진료비",
+    context: "시도별로 공단부담금과 급여 환자부담금을 확인할 수 있습니다.",
+    method: "지역은 환자 주소지 또는 의료기관 소재지일 수 있습니다. 표에 표시된 집계 기준을 확인하세요. 두 지역 기준으로 집계한 금액은 합산하지 않습니다.",
+    empty: "국민건강보험공단은 지역별 의료이용 통계를, 심사평가원은 의료기관 소재지별 급여 진료비 통계를 공개합니다.",
+    sources: [["국민건강보험공단 지역별 의료이용통계", "https://stat.kosis.kr/nsieu/view/tree.do?hOrg=350&id=350_35003_1%2AMT_OTITLE&task=branchView"], ["심사평가원 시도별 의료기관종별 진료비 통계", "https://www.data.go.kr/data/15139381/fileData.do"]]
+  },
+  department_clinic_history: {
+    label: "전국 의원급 급여 소계",
+    title: "의원 표시과목별 급여 진료비",
+    context: "건강보험통계연보에 수록된 전국 의원급 요양급여비용입니다.",
+    method: "의원급 표시과목, 심사일 기준, 원자료 단위 억 원. 이 표에서 공단부담금과 환자부담금은 별도로 공개되지 않습니다.",
+    sources: [["건강보험통계연보 의원 표시과목별 진료비 심사실적", "https://www.hira.or.kr/bbs/68/2025/01/BZ202501020996986.pdf#page=73"]]
+  },
+  department_region_preview: {
+    label: "2025년 시도·의원 표시과목 공개 일부",
+    title: "시도별 의원급 급여 진료비",
+    context: "심평원 공개 미리보기에서 확인되는 서울·부산·인천 일부 자료입니다.",
+    method: "의료기관 표시과목과 소재지를 기준으로 집계한 급여 청구 심사결정액입니다. 필터의 항목 범위는 미리보기에 공개된 행에 한정됩니다.",
+    sources: [["심사평가원 의원급 표시과목별 시도별 진료비 통계", "https://www.data.go.kr/data/15055562/fileData.do"]]
+  },
+  regions_nhis: {
+    label: "공단 시도별 급여 실적",
+    title: "공단 시도별 급여 진료비",
+    context: "국민건강보험공단이 공표한 시도별 건강보험 진료실적입니다.",
+    method: "시도별로 공개된 진료비와 부담금입니다. 금액의 집계 기준은 아래 출처 및 행별 비고에서 확인할 수 있습니다.",
+    sources: [["국민건강보험공단 의료보장 시도별 진료실적", "https://www.data.go.kr/data/3034274/fileData.do"]]
+  },
+  department_noncovered: {
+    label: "진료과목별 비급여 보고",
+    title: "진료과목별 비급여 진료비",
+    context: "공개 보고서에서 확인되는 보고 대상 비급여의 환자부담액입니다.",
+    method: "보고 대상 월, 의료기관 종류 및 항목 범위가 지정된 집계입니다. 월별 금액은 연간 급여 청구 통계와 별도로 표시합니다. 기타 진료과목에는 보고서에서 별도 공개하지 않은 과목이 포함될 수 있습니다.",
+    empty: "진료과목별 연간 비급여 총액은 이 데이터에서 확인되지 않습니다. 공단의 비급여 보고자료에서 보고 대상 월과 과목별 공개 범위를 확인할 수 있습니다.",
+    sources: [["국민건강보험공단 비급여 보고자료", "https://www.nhis.or.kr/nbinfo/wbhfaa06200m39.do"]]
+  },
+  region_noncovered: {
+    label: "지역별 비급여 보고",
+    title: "지역별 비급여 진료비",
+    context: "공개 보고서에서 확인되는 보고 대상 비급여의 환자부담액입니다.",
+    method: "비급여 보고는 지정된 월과 보고 항목을 대상으로 합니다. 기관별 비급여 가격은 개별 항목의 가격이며 지역별 환자 부담 총액과 구분합니다.",
+    empty: "시도별 비급여 환자부담 총액은 이 데이터에서 확인되지 않습니다. 비급여 포털과 심사평가원에서 공개 항목의 지역별 가격을 조회할 수 있습니다.",
+    sources: [["국민건강보험공단 비급여 정보 포털", "https://www.nhis.or.kr/nbinfo/wbhfaa06200m34.do"], ["심사평가원 비급여 진료비용 정보", "https://www.hira.or.kr/npay/index.do"]]
+  }
+};
+const tabs = {
+  national: ["national", "payments"],
+  departments: ["departments", "department_region_preview", "department_clinic_history", "department_noncovered"],
+  regions: ["regions", "regions_nhis", "region_noncovered"]
+};
+const metrics = [
+  ["insurer", "공단부담금"],
+  ["copay", "급여 환자부담금"],
+  ["covered", "급여 소계"],
+  ["noncovered", "비급여 환자부담금"],
+  ["total", "전체 의료비"]
+];
+const components = metrics.filter(([key]) => ["insurer", "copay", "noncovered"].includes(key));
+const element = id => document.getElementById(id);
+const tabButtons = Array.from(document.querySelectorAll("[role=tab]"));
+const byName = new Intl.Collator("ko-KR", {numeric: true});
+const fmt = new Intl.NumberFormat("ko-KR", {maximumFractionDigits: 2});
+const integer = new Intl.NumberFormat("ko-KR", {maximumFractionDigits: 0});
+const unique = values => Array.from(new Set(values.filter(Boolean)));
+const isMoney = value => typeof value === "number" && Number.isFinite(value);
+const periodLabel = value => {
+  const month = /^(\d{4})-(\d{2})$/.exec(value);
+  if (month) return month[1] + "년 " + Number(month[2]) + "월";
+  return /^\d{4}$/.test(value) ? value + "년" : value;
+};
+let dataset = {};
+try {
+  dataset = JSON.parse(element("expense-data").textContent);
+} catch {
+  element("empty-heading").textContent = "통계 파일을 읽을 수 없습니다.";
+}
+let tab = "national";
+let visible = [];
+let shownMetrics = [];
+function node(tag, value, className) {
+  const result = document.createElement(tag);
+  if (value !== undefined) result.textContent = value;
+  if (className) result.className = className;
+  return result;
+}
+function rowsFor(key) {
+  const isSurvey = key === "national";
+  const isReport = key.endsWith("_noncovered");
+  const rows = Array.isArray(dataset[key]) ? dataset[key] : [];
+  return rows.map(row => {
+    let covered = row.covered;
+    if (!isMoney(covered) && isMoney(row.insurer) && isMoney(row.copay)) {
+      covered = row.insurer + row.copay;
+    }
+    if (!isMoney(covered) && !isSurvey && !isReport) covered = row.total;
+    const noncovered = isReport && !isMoney(row.noncovered) ? row.total : row.noncovered;
+    let total = isSurvey ? row.total : null;
+    if (isSurvey && !isMoney(total) && isMoney(covered) && isMoney(noncovered)) {
+      total = covered + noncovered;
+    }
+    return {
+      ...row,
+      period: String(row.period ?? ""),
+      label: String(row.label ?? ""),
+      covered,
+      noncovered,
+      total
+    };
+  });
+}
+function compact(value) {
+  if (!isMoney(value)) return "—";
+  if (Math.abs(value) >= 1e12) return fmt.format(value / 1e12) + "조원";
+  if (Math.abs(value) >= 1e8) return fmt.format(value / 1e8) + "억원";
+  if (Math.abs(value) >= 1e6) return fmt.format(value / 1e6) + "백만원";
+  return integer.format(value) + "원";
+}
+function fillOptions(select, items, selected) {
+  const options = items.map(([value, label]) => new Option(label, value));
+  select.replaceChildren(...options);
+  if (options.some(option => option.value === selected)) select.value = selected;
+}
+function changeTab(key, focus = false) {
+  tab = key;
+  for (const button of tabButtons) {
+    const active = button.dataset.tab === key;
+    button.setAttribute("aria-selected", String(active));
+    button.tabIndex = active ? 0 : -1;
+    if (active) {
+      element("statistics").setAttribute("aria-labelledby", button.id);
+      if (focus) button.focus();
+    }
+  }
+  const firstAvailable = tabs[key].find(series => rowsFor(series).length > 0);
+  fillOptions(element("series"), tabs[key].map(series => [series, definition[series].label]), firstAvailable);
+  updateFilters(true);
+}
+function updateFilters(reset = false) {
+  const key = element("series").value;
+  const info = definition[key];
+  const rows = rowsFor(key);
+  const periods = unique(rows.map(row => row.period)).sort(byName.compare).reverse();
+  const period = element("period");
+  const scope = element("region");
+  const item = element("item");
+  if (reset) {
+    const periodOptions = info.timeSeries ? [["", "전체 기간"]] : [];
+    periodOptions.push(...periods.map(value => [value, periodLabel(value)]));
+    fillOptions(period, periodOptions);
+    scope.replaceChildren();
+    item.replaceChildren();
+  }
+  element("period-filter").hidden = periods.length === 0;
+  const periodRows = rows.filter(row => !period.value || row.period === period.value);
+  const regions = unique(periodRows.map(row => row.region)).sort(byName.compare);
+  const explicitTotals = periodRows.some(row => !row.region || ["전국","합계","전체"].includes(row.region));
+  const regionalChoices = regions.filter(region => !["전국","합계","전체"].includes(region));
+  const scopeOptions = explicitTotals ? [["", "전국 집계"]] : [];
+  scopeOptions.push(...regionalChoices.map(value => [value, value]));
+  fillOptions(scope, scopeOptions, scope.value);
+  element("region-filter").hidden = regionalChoices.length === 0;
+  const scopeRows = regionalChoices.length ? periodRows.filter(row =>
+    scope.value ? row.region === scope.value : !row.region || ["전국","합계","전체"].includes(row.region)
+  ) : periodRows;
+  const labels = unique(scopeRows.map(row => row.label)).sort(byName.compare);
+  fillOptions(item, [["", "전체 항목"], ...labels.map(value => [value, value])], item.value);
+  element("item-label").textContent = tab === "regions" ? "지역 선택" : "과목 선택";
+  element("item-filter").hidden = info.timeSeries || labels.length < 2;
+  const selected = scopeRows.filter(row => !item.value || row.label === item.value);
+  render(key, info, selected);
+}
+function sortingValue(row) {
+  if (isMoney(row.total)) return row.total;
+  if (isMoney(row.covered)) return row.covered;
+  return components.reduce((sum, [key]) => sum + (isMoney(row[key]) ? row[key] : 0), 0);
+}
+function render(key, info, rows) {
+  const timeSeries = info.timeSeries;
+  visible = rows.slice().sort(timeSeries
+    ? (a, b) => byName.compare(b.period, a.period)
+    : (a, b) => sortingValue(b) - sortingValue(a) || byName.compare(a.label, b.label));
+  const categoryMetrics = key === "national" ? metrics
+    : key.endsWith("_noncovered") ? metrics.filter(([name]) => name === "noncovered")
+    : metrics.filter(([name]) => ["insurer", "copay", "covered"].includes(name));
+  shownMetrics = categoryMetrics;
+  element("title").textContent = info.title;
+  element("context").textContent = info.context;
+  element("method").textContent = info.method;
+  const hasData = visible.some(row => shownMetrics.some(([name]) => isMoney(row[name])));
+  element("empty").hidden = hasData;
+  element("empty-context").textContent = info.empty || "출처와 집계 기준에서 공개 자료를 확인할 수 있습니다.";
+  element("visualization").hidden = !hasData;
+  element("table-section").hidden = !hasData;
+  element("download").disabled = !hasData;
+  element("kpis").hidden = !hasData;
+  renderSources(info, visible);
+  if (!hasData) return;
+  renderKpis(visible[0], timeSeries, shownMetrics);
+  renderChart(visible, timeSeries);
+  renderTable(visible, timeSeries);
+}
+function renderSources(info, rows) {
+  const standard = new Map(info.sources.map(([name, url]) => [url, name]));
+  for (const url of unique(rows.map(row => row.source))) {
+    if (!standard.has(url) && /^https?:\/\//.test(url)) {
+      const first = rows.find(row => row.source === url && row.source_label);
+      standard.set(url, first ? first.source_label : "집계 원문 · " + new URL(url).hostname);
+    }
+  }
+  element("links").replaceChildren(...Array.from(standard, ([url, label]) => {
+    const item = node("li");
+    const link = node("a", label);
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    item.append(link);
+    return item;
+  }));
+  const notes = unique(rows.map(row => row.note));
+  element("notes").replaceChildren(...notes.map(note => node("li", note)));
+  element("notes").hidden = notes.length === 0;
+}
+function renderKpis(row, timeSeries, activeMetrics) {
+  const basis = timeSeries ? periodLabel(row.period) : row.label + " · " + periodLabel(row.period);
+  element("kpis").replaceChildren(...activeMetrics.map(([key, label]) => {
+    const kpi = node("div", undefined, "kpi " + key);
+    kpi.append(node("p", label), node("strong", compact(row[key])), node("small", basis));
+    return kpi;
+  }));
+}
+function renderChart(rows, timeSeries) {
+  const graphRows = timeSeries ? rows.slice().reverse() : rows.slice(0, 12);
+  const detailedParts = components.filter(([key]) => graphRows.some(row => isMoney(row[key])));
+  const breakdown = row => {
+    const available = detailedParts.filter(([key]) => isMoney(row[key]));
+    if (available.length) return available;
+    return metrics.filter(([key]) => key === (isMoney(row.covered) ? "covered" : "total") && isMoney(row[key]));
+  };
+  const chartRows = graphRows.map(row => {
+    const parts = breakdown(row);
+    const amount = parts.length ? parts.reduce((sum, [key]) => sum + row[key], 0) : null;
+    return {row, parts, amount};
+  });
+  const present = new Set(chartRows.flatMap(({parts}) => parts.map(([key]) => key)));
+  const max = Math.max(1, ...chartRows.map(({amount}) => amount ?? 0));
+  element("chart-title").textContent = timeSeries ? "기간별 의료비 구성" : "항목별 의료비 구성";
+  element("chart-note").textContent = !timeSeries && rows.length > graphRows.length
+    ? "금액 상위 " + graphRows.length + "개를 표시합니다. 전체 항목은 아래 표에서 확인할 수 있습니다."
+    : "막대 길이는 표시한 부담금의 합을 나타냅니다.";
+  element("legend").replaceChildren(...metrics.filter(([key]) => present.has(key)).map(([key, label]) => {
+    const entry = node("span", undefined, "legend-item");
+    entry.append(node("span", undefined, "swatch " + key), node("span", label));
+    return entry;
+  }));
+  element("chart").replaceChildren(...chartRows.map(({row, parts, amount}) => {
+    const line = node("div", undefined, "chart-row");
+    const track = node("div", undefined, "track");
+    for (const [key, label] of parts) {
+      const bar = node("span", undefined, "bar " + key);
+      bar.style.width = 100 * Math.max(0, row[key]) / max + "%";
+      bar.title = label + " " + compact(row[key]);
+      track.append(bar);
+    }
+    line.append(node("span", timeSeries ? periodLabel(row.period) : row.label, "chart-label"),
+      track, node("span", compact(amount), "chart-amount"));
+    return line;
+  }));
+}
+function renderTable(rows, timeSeries) {
+  const unit = element("unit");
+  const divisor = Number(unit.value);
+  const info = unit.options[unit.selectedIndex].text;
+  element("table-status").textContent = integer.format(rows.length) + "행";
+  element("table-unit").textContent = "단위 " + info + " · — 공개 집계값 없음. CSV의 금액 단위는 원입니다.";
+  const headings = timeSeries ? ["기준 기간"] : [tab === "regions" ? "지역" : "진료과목", "기준 기간"];
+  const head = node("thead");
+  const heading = node("tr");
+  for (const [index, label] of [...headings, ...shownMetrics.map(([, label]) => label)].entries()) {
+    const cell = node("th", label, index < headings.length ? "text-cell" : undefined);
+    cell.scope = "col";
+    heading.append(cell);
+  }
+  head.append(heading);
+  const body = node("tbody");
+  for (const row of rows) {
+    const line = node("tr");
+    const label = node("th", timeSeries ? periodLabel(row.period) : row.label);
+    label.scope = "row";
+    line.append(label);
+    if (!timeSeries) line.append(node("td", periodLabel(row.period), "text-cell"));
+    for (const [key] of shownMetrics) {
+      const value = row[key];
+      line.append(node("td", isMoney(value) ? (divisor === 1 ? integer : fmt).format(value / divisor) : "—", isMoney(value) ? undefined : "missing"));
+    }
+    body.append(line);
+  }
+  element("table").replaceChildren(head, body);
+}
+function download() {
+  if (!visible.length) return;
+  const key = element("series").value;
+  const header = ["기준 기간", "구분", "시도", ...shownMetrics.map(([, label]) => label + "(원)"), "출처", "비고"];
+  const data = visible.map(row => [row.period, row.label, row.region, ...shownMetrics.map(([name]) => row[name]), row.source, row.note]);
+  const csvCell = value => '"' + String(value ?? "").replace(/"/g, '""') + '"';
+  const content = [header, ...data].map(row => row.map(csvCell).join(",")).join("\r\n");
+  const url = URL.createObjectURL(new Blob(["\uFEFF", content], {type: "text/csv;charset=utf-8"}));
+  const link = node("a");
+  link.href = url;
+  link.download = "medical-expenses-" + key + ".csv";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+tabButtons.forEach((button, index) => {
+  button.addEventListener("click", () => changeTab(button.dataset.tab));
+  button.addEventListener("keydown", event => {
+    const positions = {"ArrowLeft": index - 1, "ArrowRight": index + 1, "Home": 0, "End": tabButtons.length - 1};
+    if (!(event.key in positions)) return;
+    event.preventDefault();
+    const target = (positions[event.key] + tabButtons.length) % tabButtons.length;
+    changeTab(tabButtons[target].dataset.tab, true);
+  });
+});
+element("series").addEventListener("change", () => updateFilters(true));
+for (const id of ["period", "region", "item", "unit"]) element(id).addEventListener("change", () => updateFilters());
+element("download").addEventListener("click", download);
+changeTab(tabs[location.hash.slice(1)] ? location.hash.slice(1) : "national");
+</script>
+</body>
+</html>

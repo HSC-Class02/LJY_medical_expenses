@@ -1,0 +1,48 @@
+name: Collect official medical expense data
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/collect_*.py'
+      - 'scripts/data_gokr.py'
+      - '.github/workflows/collect.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: medical-expense-data
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Collect NHIS payments
+        id: nhis
+        continue-on-error: true
+        run: python3 scripts/collect_payments.py
+      - name: Collect HIRA claims
+        id: hira
+        continue-on-error: true
+        run: python3 scripts/collect_hira.py
+      - name: Update the dashboard and commit retrieved data
+        run: |
+          python3 scripts/build_dashboard.py
+          git add data/ index.html
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Refresh medical expense statistics"
+          git push
+      - name: Report collection errors
+        if: steps.nhis.outcome == 'failure' || steps.hira.outcome == 'failure'
+        run: |
+          echo "::error::A data source failed. Earlier data was retained for any source that did not update."
+          exit 1
