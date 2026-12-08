@@ -1,12 +1,14 @@
 """Collect annual NHIS provincial expenses for National Health Insurance members."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import csv
 import io
 import json
 from pathlib import Path
 import re
 import sys
+from urllib.error import URLError
 from urllib.request import Request, urlopen
 
 from collect_hira import REGIONS, region_name, text_from_file
@@ -54,6 +56,11 @@ def collect_rows(raw, year):
     type_column = columns.get("구분") or columns.get("자격구분") or columns.get("구분별")
     total_column = columns.get("진료비천원") or columns.get("총진료비천원")
     insurer_column = columns.get("급여비천원") or columns.get("총급여비천원") or columns.get("보험급여비천원")
+    # The catalog specifies thousand won for this series. Older editions use
+    # the same fields without the unit suffix printed in the CSV header.
+    if year <= 2023 and columns.get("진료실인원") and columns.get("투약일수"):
+        total_column = total_column or columns.get("총진료비")
+        insurer_column = insurer_column or columns.get("급여비")
     if not all((region_column, type_column, total_column, insurer_column)):
         raise ValueError(f"Unexpected NHIS CSV headers: {table.fieldnames}")
 
@@ -94,6 +101,20 @@ def store_rows(updated):
     temp.replace(DATA)
 
 
+def collect_archive(entry):
+    year, edition = entry
+    for attempt in range(2):
+        try:
+            return collect_rows(download(DATASET, edition), year)
+        except URLError as error:
+            if attempt == 1:
+                print(f"NHIS regional {year}: {error}", file=sys.stderr)
+        except (OSError, ValueError) as error:
+            print(f"NHIS regional {year}: {error}", file=sys.stderr)
+            break
+    return []
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--year", type=int, help="기준 연도")
@@ -112,13 +133,10 @@ def main():
             parser.error(f"{args.year} has no registered edition ID. Use --file with the archived CSV.")
         rows = collect_rows(download(DATASET, ARCHIVES.get(latest)), latest)
         if args.history:
-            for year, edition in ARCHIVES.items():
-                if year >= latest:
-                    continue
-                try:
-                    rows.extend(collect_rows(download(DATASET, edition), year))
-                except (OSError, ValueError) as error:
-                    print(f"NHIS regional {year}: {error}", file=sys.stderr)
+            editions = [(year, edition) for year, edition in ARCHIVES.items() if year < latest]
+            with ThreadPoolExecutor(max_workers=3) as workers:
+                for archived in workers.map(collect_archive, editions):
+                    rows.extend(archived)
     store_rows(rows)
     print(f"NHIS regional data: {len(rows)} records updated")
 
