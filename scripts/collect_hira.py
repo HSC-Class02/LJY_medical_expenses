@@ -120,7 +120,7 @@ def collect_rows(dataset, raw, year=None):
     if not periods:
         raise ValueError(f"No usable entries from {dataset}")
     for period in periods:
-        categories = {group for row_year, group in grouped if period == row_year}
+        categories = {group for row_year, group, location in grouped if period == row_year}
         if series == "regions" and len(categories) < (17 if int(period) >= 2013 else 16):
             raise ValueError(f"Incomplete provincial coverage for {period}")
         if cross_region and {location for row_year, group, location in grouped if row_year == period} != set(REGIONS):

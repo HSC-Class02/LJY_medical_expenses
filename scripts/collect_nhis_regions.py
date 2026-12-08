@@ -19,9 +19,11 @@ DATA = Path(__file__).resolve().parent.parent / "data" / "regions_nhis.csv"
 FIELDS = ("period", "label", "insurer", "copay", "noncovered", "total", "source", "note")
 NOTE = "국민건강보험공단 시도별 진료실적 · 건강보험만 · 급여비와 급여 진료비의 차이로 본인부담 산출 · 원자료 단위 천 원"
 ARCHIVES = {
+    2014: "uddi:1eb8bd30-7ae7-494e-8b1e-daf139e6096a",
     2015: "uddi:dba9cfa0-bdfa-479a-a976-8a183b77c276",
     2016: "uddi:4bd2d881-19e6-408d-8db5-9f69a56129c4",
     2017: "uddi:77a42aa5-acdf-4b41-bf85-cf4d1892d904",
+    2018: "uddi:94511223-4c2b-4d4f-987c-bb9f1e146f65",
     2019: "uddi:61ea3a0b-ca4f-4963-ba49-b2c54b4dcdd9",
     2020: "uddi:52eabec2-79d6-48b8-9bf1-c371c826d8d9",
     2021: "uddi:524493fa-f557-4060-855e-89c4301b2613",
@@ -48,12 +50,12 @@ def csv_key(value):
 def collect_rows(raw, year):
     table = csv.DictReader(io.StringIO(text_from_file(raw)))
     columns = {csv_key(name): name for name in table.fieldnames or ()}
-    region_column = columns.get("시도") or columns.get("시도명")
-    type_column = columns.get("구분") or columns.get("자격구분")
+    region_column = columns.get("시도") or columns.get("시도명") or columns.get("시도별")
+    type_column = columns.get("구분") or columns.get("자격구분") or columns.get("구분별")
     total_column = columns.get("진료비천원") or columns.get("총진료비천원")
-    insurer_column = columns.get("급여비천원") or columns.get("총급여비천원")
+    insurer_column = columns.get("급여비천원") or columns.get("총급여비천원") or columns.get("보험급여비천원")
     if not all((region_column, type_column, total_column, insurer_column)):
-        raise ValueError("The NHIS file is missing province, payer, or expense columns in thousand KRW")
+        raise ValueError(f"Unexpected NHIS CSV headers: {table.fieldnames}")
 
     rows = {}
     for row in table:
