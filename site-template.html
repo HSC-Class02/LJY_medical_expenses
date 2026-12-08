@@ -129,27 +129,10 @@ footer { border-top: 1px solid var(--line); padding: 1rem 0 2rem; font-size: .85
       <div id="legend" class="legend" aria-hidden="true"></div>
       <div id="chart" class="chart" aria-hidden="true"></div>
     </section>
-    <section id="annual-growth" class="card" aria-labelledby="growth-title" hidden>
-      <div class="heading"><h3 id="growth-title">연간 의료비 금액 및 증가율</h3></div>
-      <p id="growth-method" class="context">2007~2025년 금액을 조 원 단위로 표시합니다. 괄호 안은 같은 집계 기준의 전년 대비 증가율입니다. 2007년은 2006년 금액과 비교했습니다.</p>
-      <p id="growth-payment-note" class="context" hidden>2025년 진료비 실태조사 결과는 확인되지 않았습니다. 공단부담금과 개인급여는 <a href="https://www.nhis.or.kr/announce/wbhaec11406m01.do">공단 급여 지급실적</a>이며, 증가율은 2024년 지급실적을 기준으로 계산했습니다. 개인비급여와 총의료비는 미공표입니다.</p>
-      <p id="growth-baseline" class="context" hidden>2006년은 기준 연도입니다. 증가율은 2007년부터 조회할 수 있습니다.</p>
-      <div id="growth-scroller" class="scroller" tabindex="0" role="region" aria-label="연간 의료비 증가율 표">
-        <table aria-describedby="growth-method">
-          <thead><tr>
-            <th scope="col">연도</th>
-            <th scope="col">공단부담금</th>
-            <th scope="col">개인급여<br><small>법정 본인부담금</small></th>
-            <th scope="col">개인비급여<br><small>비급여 환자부담금</small></th>
-            <th scope="col">총의료비</th>
-          </tr></thead>
-          <tbody id="growth-rows"></tbody>
-        </table>
-      </div>
-    </section>
     <section id="table-section" class="card">
       <div class="heading"><h3>상세 데이터</h3><span id="table-status" class="context" aria-live="polite"></span></div>
       <p id="table-unit" class="context"></p>
+      <p id="table-payment-note" class="context" hidden>2025년 진료비 실태조사 결과는 아직 확인되지 않았습니다. 2025년 행의 급여 금액과 증가율은 <a href="https://www.nhis.or.kr/announce/wbhaec11406m01.do">공단 급여 지급실적</a> 기준입니다. 비급여 환자부담금과 전체 의료비는 미공표입니다.</p>
       <div class="scroller" tabindex="0" role="region" aria-label="의료비 상세 데이터 표"><table id="table"></table></div>
     </section>
     <section id="empty" class="card empty" aria-live="polite" hidden>
@@ -291,7 +274,7 @@ try {
   element("empty-heading").textContent = "통계 파일을 읽을 수 없습니다.";
 }
 let tab = "national";
-let visible = [];
+let detailRows = [];
 let shownMetrics = [];
 function node(tag, value, className) {
   const result = document.createElement(tag);
@@ -396,7 +379,7 @@ function sortingValue(row) {
 }
 function render(key, info, rows) {
   const timeSeries = info.timeSeries;
-  visible = rows.slice().sort(timeSeries
+  const visible = rows.slice().sort(timeSeries
     ? (a, b) => byName.compare(b.period, a.period)
     : (a, b) => sortingValue(b) - sortingValue(a) || byName.compare(a.label, b.label));
   const categoryMetrics = key === "national" ? metrics
@@ -407,21 +390,22 @@ function render(key, info, rows) {
   element("context").textContent = info.context;
   element("method").textContent = info.method;
   const hasData = visible.some(row => shownMetrics.some(([name]) => isMoney(row[name])));
+  const national = key === "national";
   const selectedPeriod = element("period").value;
-  const hasGrowth = key === "national" && (hasData || selectedPeriod === "2025");
-  element("empty").hidden = hasData || hasGrowth;
+  detailRows = national ? nationalTableRows(visible, selectedPeriod) : visible;
+  const hasDetails = hasData || (national && detailRows.some(row => row.paymentBasis));
+  element("empty").hidden = hasDetails;
   element("empty-context").textContent = info.empty || "출처와 집계 기준에서 공개 자료를 확인할 수 있습니다.";
   element("visualization").hidden = !hasData;
-  element("annual-growth").hidden = !hasGrowth;
-  element("table-section").hidden = !hasData;
-  element("download").disabled = !hasData;
+  element("table-section").hidden = !hasDetails;
+  element("table-payment-note").hidden = !national || !detailRows.some(row => row.paymentBasis);
+  element("download").disabled = !hasDetails;
   element("kpis").hidden = !hasData;
-  renderSources(info, visible);
-  if (hasGrowth) renderGrowthTable(selectedPeriod);
+  renderSources(info, detailRows);
+  if (hasDetails) renderTable(detailRows, timeSeries, national);
   if (!hasData) return;
   renderKpis(visible[0], timeSeries, shownMetrics);
   renderChart(visible, timeSeries);
-  renderTable(visible, timeSeries);
 }
 function renderSources(info, rows) {
   const standard = new Map(info.sources.map(([name, url]) => [url, name]));
@@ -490,50 +474,42 @@ function renderChart(rows, timeSeries) {
     return line;
   }));
 }
-function renderGrowthTable(selectedPeriod) {
-  const annual = new Map(rowsFor("national").map(row => [row.period, row]));
-  const years = Array.from({length: 2025 - 2007 + 1}, (_, index) => String(2007 + index))
-    .filter(year => !selectedPeriod || year === selectedPeriod);
-  const showPayment2025 = years.includes("2025") && !annual.has("2025");
-  const payments = showPayment2025
-    ? new Map(rowsFor("payments").map(row => [row.period, row])) : null;
-
-  const baseline = element("growth-baseline");
-  baseline.hidden = years.length > 0;
-  baseline.textContent = selectedPeriod === "2006"
-    ? "2006년은 기준 연도입니다. 증가율은 2007년부터 조회할 수 있습니다."
-    : "증가율은 2007~2025년에 대해 표시합니다.";
-  element("growth-scroller").hidden = years.length === 0;
-  element("growth-payment-note").hidden = !showPayment2025;
-  element("growth-rows").replaceChildren(...years.map(year => {
-    const usePayments = year === "2025" && showPayment2025;
-    const series = usePayments ? payments : annual;
-    const current = series.get(year);
-    const previous = series.get(String(Number(year) - 1));
-    const line = node("tr");
-    const label = node("th", periodLabel(year));
-    label.scope = "row";
-    if (usePayments) label.append(node("br"), node("small", "급여 지급 기준"));
-    line.append(label);
-    for (const key of ["insurer", "copay", "noncovered", "total"]) {
-      const amount = current?.[key];
-      if (!isMoney(amount)) {
-        line.append(node("td", usePayments ? "미공표" : "—", "missing"));
-        continue;
-      }
-      const base = previous?.[key];
-      const rate = isMoney(base) && base > 0 ? growthPercent.format((amount - base) / base) : "—";
-      line.append(node("td", fmt.format(amount / 1e12) + "조 원 (" + rate + ")"));
-    }
-    return line;
-  }));
+function withAnnualGrowth(row, previous) {
+  const growth = {};
+  for (const [key] of metrics) {
+    const amount = row[key];
+    const base = previous?.[key];
+    if (isMoney(amount) && isMoney(base) && base > 0) growth[key] = (amount - base) / base;
+  }
+  return {...row, growth};
 }
-function renderTable(rows, timeSeries) {
+function nationalTableRows(rows, selectedPeriod) {
+  const annual = new Map(rowsFor("national").map(row => [row.period, row]));
+  const tableRows = rows.map(row =>
+    withAnnualGrowth(row, annual.get(String(Number(row.period) - 1))));
+  if ((!selectedPeriod || selectedPeriod === "2025") && !annual.has("2025")) {
+    const payments = rowsFor("payments");
+    const current = payments.find(row => row.period === "2025");
+    const previous = payments.find(row => row.period === "2024");
+    tableRows.unshift(withAnnualGrowth({
+      ...current,
+      period: "2025",
+      label: "2025년 (급여 지급 기준)",
+      paymentBasis: true,
+      note: "2025년 급여 지급일 기준. 증가율은 2024년 지급실적 대비. 비급여와 전체 의료비는 미공표.",
+      total: null,
+      noncovered: null,
+    }, previous));
+  }
+  return tableRows;
+}
+function renderTable(rows, timeSeries, national) {
   const unit = element("unit");
   const divisor = Number(unit.value);
   const info = unit.options[unit.selectedIndex].text;
   element("table-status").textContent = integer.format(rows.length) + "행";
-  element("table-unit").textContent = "단위 " + info + " · — 공개 집계값 없음. CSV의 금액 단위는 원입니다.";
+  element("table-unit").textContent = "단위 " + info + " · — 공개 집계값 없음. CSV의 금액 단위는 원입니다."
+    + (national ? " 괄호 안은 같은 집계 기준의 전년 대비 증가율입니다. 2006년은 기준 연도입니다." : "");
   const headings = timeSeries ? ["기준 기간"] : [tab === "regions" ? "지역" : "진료과목", "기준 기간"];
   const head = node("thead");
   const heading = node("tr");
@@ -548,21 +524,37 @@ function renderTable(rows, timeSeries) {
     const line = node("tr");
     const label = node("th", timeSeries ? periodLabel(row.period) : row.label);
     label.scope = "row";
+    if (row.paymentBasis) label.append(node("br"), node("small", "급여 지급 기준"));
     line.append(label);
     if (!timeSeries) line.append(node("td", periodLabel(row.period), "text-cell"));
     for (const [key] of shownMetrics) {
       const value = row[key];
-      line.append(node("td", isMoney(value) ? (divisor === 1 ? integer : fmt).format(value / divisor) : "—", isMoney(value) ? undefined : "missing"));
+      if (!isMoney(value)) {
+        line.append(node("td", row.paymentBasis ? "미공표" : "—", "missing"));
+        continue;
+      }
+      const amount = (divisor === 1 ? integer : fmt).format(value / divisor);
+      const rate = row.growth?.[key];
+      line.append(node("td", isMoney(rate) ? amount + " (" + growthPercent.format(rate) + ")" : amount));
     }
     body.append(line);
   }
   element("table").replaceChildren(head, body);
 }
 function download() {
-  if (!visible.length) return;
+  if (!detailRows.length) return;
   const key = element("series").value;
-  const header = ["기준 기간", "구분", "시도", ...shownMetrics.map(([, label]) => label + "(원)"), "출처", "비고"];
-  const data = visible.map(row => [row.period, row.label, row.region, ...shownMetrics.map(([name]) => row[name]), row.source, row.note]);
+  const national = key === "national";
+  const columns = shownMetrics.flatMap(([, label]) =>
+    national ? [label + "(원)", label + " 증가율(%)"] : [label + "(원)"]);
+  const header = ["기준 기간", "구분", "시도", ...columns, "출처", "비고"];
+  const data = detailRows.map(row => {
+    const values = shownMetrics.flatMap(([name]) => {
+      const rate = row.growth?.[name];
+      return national ? [row[name], isMoney(rate) ? (rate * 100).toFixed(2) : null] : [row[name]];
+    });
+    return [row.period, row.label, row.region, ...values, row.source, row.note];
+  });
   const csvCell = value => '"' + String(value ?? "").replace(/"/g, '""') + '"';
   const content = [header, ...data].map(row => row.map(csvCell).join(",")).join("\r\n");
   const url = URL.createObjectURL(new Blob(["\uFEFF", content], {type: "text/csv;charset=utf-8"}));
