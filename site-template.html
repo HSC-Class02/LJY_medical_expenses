@@ -129,6 +129,23 @@ footer { border-top: 1px solid var(--line); padding: 1rem 0 2rem; font-size: .85
       <div id="legend" class="legend" aria-hidden="true"></div>
       <div id="chart" class="chart" aria-hidden="true"></div>
     </section>
+    <section id="annual-growth" class="card" aria-labelledby="growth-title" hidden>
+      <div class="heading"><h3 id="growth-title">연간 의료비 증가율</h3></div>
+      <p id="growth-method" class="context">2006년을 기준으로 2007년부터 전년 대비 증가율을 표시합니다. 계산식은 (해당 연도 금액 − 전년 금액) ÷ 전년 금액 × 100입니다.</p>
+      <p id="growth-baseline" class="context" hidden>2006년은 기준 연도입니다. 증가율은 2007년부터 조회할 수 있습니다.</p>
+      <div id="growth-scroller" class="scroller" tabindex="0" role="region" aria-label="연간 의료비 증가율 표">
+        <table aria-describedby="growth-method">
+          <thead><tr>
+            <th scope="col">연도</th>
+            <th scope="col">공단부담금</th>
+            <th scope="col">개인급여<br><small>법정 본인부담금</small></th>
+            <th scope="col">개인비급여<br><small>비급여 환자부담금</small></th>
+            <th scope="col">총의료비</th>
+          </tr></thead>
+          <tbody id="growth-rows"></tbody>
+        </table>
+      </div>
+    </section>
     <section id="table-section" class="card">
       <div class="heading"><h3>상세 데이터</h3><span id="table-status" class="context" aria-live="polite"></span></div>
       <p id="table-unit" class="context"></p>
@@ -256,6 +273,9 @@ const tabButtons = Array.from(document.querySelectorAll("[role=tab]"));
 const byName = new Intl.Collator("ko-KR", {numeric: true});
 const fmt = new Intl.NumberFormat("ko-KR", {maximumFractionDigits: 2});
 const integer = new Intl.NumberFormat("ko-KR", {maximumFractionDigits: 0});
+const growthPercent = new Intl.NumberFormat("ko-KR", {
+  style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: "exceptZero"
+});
 const unique = values => Array.from(new Set(values.filter(Boolean)));
 const isMoney = value => typeof value === "number" && Number.isFinite(value);
 const periodLabel = value => {
@@ -387,6 +407,7 @@ function render(key, info, rows) {
   element("empty").hidden = hasData;
   element("empty-context").textContent = info.empty || "출처와 집계 기준에서 공개 자료를 확인할 수 있습니다.";
   element("visualization").hidden = !hasData;
+  element("annual-growth").hidden = !hasData || key !== "national";
   element("table-section").hidden = !hasData;
   element("download").disabled = !hasData;
   element("kpis").hidden = !hasData;
@@ -394,6 +415,7 @@ function render(key, info, rows) {
   if (!hasData) return;
   renderKpis(visible[0], timeSeries, shownMetrics);
   renderChart(visible, timeSeries);
+  if (key === "national") renderGrowthTable(visible);
   renderTable(visible, timeSeries);
 }
 function renderSources(info, rows) {
@@ -460,6 +482,28 @@ function renderChart(rows, timeSeries) {
     }
     line.append(node("span", timeSeries ? periodLabel(row.period) : row.label, "chart-label"),
       track, node("span", compact(amount), "chart-amount"));
+    return line;
+  }));
+}
+function renderGrowthTable(rows) {
+  const annual = new Map(rowsFor("national").map(row => [row.period, row]));
+  const measured = rows.filter(row => /^\d{4}$/.test(row.period) && Number(row.period) > 2006).reverse();
+  element("growth-baseline").hidden = measured.length > 0;
+  element("growth-scroller").hidden = measured.length === 0;
+  element("growth-rows").replaceChildren(...measured.map(row => {
+    const previous = annual.get(String(Number(row.period) - 1));
+    const line = node("tr");
+    const label = node("th", periodLabel(row.period));
+    label.scope = "row";
+    line.append(label);
+    for (const key of ["insurer", "copay", "noncovered", "total"]) {
+      const base = previous?.[key];
+      const amount = row[key];
+      const rate = isMoney(base) && base > 0 && isMoney(amount)
+        ? (amount - base) / base : null;
+      line.append(node("td", rate === null ? "—" : growthPercent.format(rate),
+        rate === null ? "missing" : undefined));
+    }
     return line;
   }));
 }
